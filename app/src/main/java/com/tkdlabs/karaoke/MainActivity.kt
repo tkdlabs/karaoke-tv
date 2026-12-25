@@ -17,6 +17,7 @@ import com.tkdlabs.karaoke.ui.SongsState
 import com.tkdlabs.karaoke.ui.theme.KaraokeTheme
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
@@ -59,8 +60,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                // Load songs when the API client changes.
-                LaunchedEffect(api) {
+                // Load songs when the backend URL changes. Keying on the Retrofit
+                // proxy is unsafe: its Object.equals is not reflexive, so Compose
+                // would treat the key as changed on every recomposition.
+                LaunchedEffect(baseUrl) {
                     if (api == null) {
                         songsState = SongsState.Setup
                         return@LaunchedEffect
@@ -68,6 +71,8 @@ class MainActivity : ComponentActivity() {
                     songsState = SongsState.Loading
                     songsState = try {
                         SongsState.Success(api.listSongs())
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         SongsState.Error(e.message ?: "Unknown error")
                     }
