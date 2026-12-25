@@ -61,8 +61,9 @@ The app expects the karaoke backend on the configured base URL:
 |---|---|
 | D-pad up / down | Pitch up / down |
 | D-pad left / right | Vocal level: Off → Guide → Full |
-| OK / red / `L` | Cycle lyrics mode (video overlay mode only) |
-| Blue / Search / `S` | Open/close in-player search & queue panel |
+| OK (short press) / red / `L` | Cycle lyrics mode (video overlay mode only) |
+| Hold OK | Open/close in-player search & queue panel |
+| Blue / Search / `S` / YouTube button | Open/close in-player search & queue panel |
 | Back | Close search panel, or leave player / screen |
 
 ## Architecture

@@ -1,6 +1,7 @@
 package com.tkdlabs.karaoke.ui
 
 import android.app.Activity
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.annotation.OptIn
@@ -76,6 +77,8 @@ fun PlayerScreen(
     var hudVisible by remember { mutableStateOf(true) }
     var hudTimestamp by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var searchOpen by remember { mutableStateOf(false) }
+    var okDownTime by remember { mutableLongStateOf(0L) }
+    var okLongPressed by remember { mutableStateOf(false) }
     val rootFocusRequester = remember { FocusRequester() }
     val searchFocusRequester = remember { FocusRequester() }
 
@@ -359,21 +362,67 @@ fun PlayerScreen(
         modifier = Modifier
             .fillMaxSize()
             .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val keyCode = event.nativeKeyEvent.keyCode
                 if (searchOpen) {
-                    when (event.nativeKeyEvent.keyCode) {
+                    if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER) {
+                        // Swallow the repeat/release events from the OK long-press
+                        // that opened the panel so they don't activate the panel.
+                        if ((event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount > 0) ||
+                            (event.type == KeyEventType.KeyUp && okLongPressed)
+                        ) {
+                            if (event.type == KeyEventType.KeyUp) okLongPressed = false
+                            return@onPreviewKeyEvent true
+                        }
+                        return@onPreviewKeyEvent false
+                    }
+                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when (keyCode) {
                         KeyEvent.KEYCODE_BACK,
                         KeyEvent.KEYCODE_PROG_BLUE,
-                        KeyEvent.KEYCODE_SEARCH -> {
+                        KeyEvent.KEYCODE_SEARCH,
+                        KeyEvent.KEYCODE_GUIDE,
+                        KeyEvent.KEYCODE_BUTTON_3 -> {
                             searchOpen = false
                             keyboardController?.hide()
                             true
                         }
                         else -> false
                     }
+                } else if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER) {
+                    val now = SystemClock.uptimeMillis()
+                    when (event.type) {
+                        KeyEventType.KeyDown -> {
+                            if (event.nativeKeyEvent.repeatCount == 0) {
+                                okDownTime = now
+                                okLongPressed = false
+                            } else if (!okLongPressed) {
+                                okLongPressed = true
+                                searchOpen = true
+                            }
+                            true
+                        }
+                        KeyEventType.KeyUp -> {
+                            val isLongPress = okLongPressed || now - okDownTime >= SEARCH_LONG_PRESS_MS
+                            if (isLongPress) {
+                                if (!okLongPressed) searchOpen = true
+                            } else {
+                                showHud()
+                                if (!nativeLyrics && song.hasOverlay) {
+                                    val newIdx = (lyricsModeIndex + 1) % Settings.LYRICS_MODES.size
+                                    lyricsModeIndex = newIdx
+                                    switchVideo(Settings.LYRICS_MODES[newIdx].videoVariant)
+                                }
+                            }
+                            okDownTime = 0L
+                            okLongPressed = false
+                            true
+                        }
+                        else -> false
+                    }
                 } else {
+                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     showHud()
-                    when (event.nativeKeyEvent.keyCode) {
+                    when (keyCode) {
                         KeyEvent.KEYCODE_BACK -> { onBack(); true }
                         KeyEvent.KEYCODE_DPAD_UP -> {
                             val newPitch = (pitch + 1).coerceAtMost(3)
@@ -404,7 +453,6 @@ fun PlayerScreen(
                             true
                         }
                         KeyEvent.KEYCODE_PROG_RED,
-                        KeyEvent.KEYCODE_DPAD_CENTER,
                         KeyEvent.KEYCODE_L -> {
                             if (!nativeLyrics && song.hasOverlay) {
                                 val newIdx = (lyricsModeIndex + 1) % Settings.LYRICS_MODES.size
@@ -415,6 +463,8 @@ fun PlayerScreen(
                         }
                         KeyEvent.KEYCODE_PROG_BLUE,
                         KeyEvent.KEYCODE_SEARCH,
+                        KeyEvent.KEYCODE_GUIDE,
+                        KeyEvent.KEYCODE_BUTTON_3,
                         KeyEvent.KEYCODE_S -> {
                             searchOpen = true
                             true
@@ -520,7 +570,7 @@ fun PlayerScreen(
                 if (!nativeLyrics && song.hasOverlay) {
                     Text("OK Lyrics", color = Color.White, style = MaterialTheme.typography.bodySmall)
                 }
-                Text("Blue Search", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                Text("Hold OK Search", color = Color.White, style = MaterialTheme.typography.bodySmall)
             }
         }
 
@@ -544,6 +594,8 @@ fun PlayerScreen(
         }
     }
 }
+
+private const val SEARCH_LONG_PRESS_MS = 500L
 
 private fun playbackStateListener(name: String, player: ExoPlayer) = object : Player.Listener {
     override fun onPlaybackStateChanged(state: Int) {

@@ -77,9 +77,15 @@ Settings are stored with Android DataStore and can be changed at any time.
 |---|---|
 | D-pad up / down | Pitch up / down |
 | D-pad left / right | Vocal level: Off → Guide → Full |
-| OK / red / `L` | Cycle lyrics mode (video overlay mode only) |
-| Blue / Search / `S` | Open or close the search & queue panel while playing |
+| OK (short press) / red / `L` | Cycle lyrics mode (video overlay mode only) |
+| Hold OK | Open or close the search & queue panel while playing |
+| Blue / Search / `S` / Onn YouTube button | Open or close the search & queue panel while playing |
 | Back | Close search panel, or leave player / screen |
+
+Holding OK works on remotes without colored buttons, such as the Onn 4K Plus
+remote. On that remote the YouTube app button is also mapped to search; the
+Netflix, Disney+, and Paramount+ buttons are intercepted globally by the TV
+system and cannot be remapped by the app.
 
 In the library, focus the search field and press OK to type a song or artist.
 While playing, the search and queue panel slides in over the right third of the
