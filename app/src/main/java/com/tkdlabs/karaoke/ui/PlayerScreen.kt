@@ -17,8 +17,11 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -48,14 +51,22 @@ fun PlayerScreen(
     song: Song,
     baseUrl: String,
     api: KaraokeApi,
+    songs: List<Song>,
+    queue: List<Song>,
     defaultVocalIndex: Int,
     defaultLyricsMode: Int,
     nativeLyrics: Boolean,
+    onQueueSong: (Song) -> Unit,
+    onRemoveQueued: (Int) -> Unit,
+    onClearQueue: () -> Unit,
+    onSongEnded: () -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val currentOnSongEnded = rememberUpdatedState(onSongEnded)
 
     var pitch by remember { mutableIntStateOf(0) }
     var vocalIndex by remember { mutableIntStateOf(defaultVocalIndex) }
@@ -64,6 +75,16 @@ fun PlayerScreen(
     }
     var hudVisible by remember { mutableStateOf(true) }
     var hudTimestamp by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var searchOpen by remember { mutableStateOf(false) }
+    val rootFocusRequester = remember { FocusRequester() }
+    val searchFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(searchOpen) {
+        runCatching {
+            if (searchOpen) searchFocusRequester.requestFocus()
+            else rootFocusRequester.requestFocus()
+        }
+    }
 
     // Native LRC lyrics state
     var lyricsLines by remember { mutableStateOf<List<LyricsLine>>(emptyList()) }
@@ -216,7 +237,7 @@ fun PlayerScreen(
         val currentPlayer = audioPlayer
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_ENDED) onBack()
+                if (state == Player.STATE_ENDED) currentOnSongEnded.value()
             }
         }
         currentPlayer.addListener(listener)
@@ -339,51 +360,71 @@ fun PlayerScreen(
             .fillMaxSize()
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                showHud()
-                when (event.nativeKeyEvent.keyCode) {
-                    KeyEvent.KEYCODE_BACK -> { onBack(); true }
-                    KeyEvent.KEYCODE_DPAD_UP -> {
-                        val newPitch = (pitch + 1).coerceAtMost(3)
-                        if (newPitch != pitch) {
-                            pitch = newPitch
-                            switchAudioVariant(pitch, vocal.value)
+                if (searchOpen) {
+                    when (event.nativeKeyEvent.keyCode) {
+                        KeyEvent.KEYCODE_BACK,
+                        KeyEvent.KEYCODE_PROG_BLUE,
+                        KeyEvent.KEYCODE_SEARCH -> {
+                            searchOpen = false
+                            keyboardController?.hide()
+                            true
                         }
-                        true
+                        else -> false
                     }
-                    KeyEvent.KEYCODE_DPAD_DOWN -> {
-                        val newPitch = (pitch - 1).coerceAtLeast(-3)
-                        if (newPitch != pitch) {
-                            pitch = newPitch
-                            switchAudioVariant(pitch, vocal.value)
+                } else {
+                    showHud()
+                    when (event.nativeKeyEvent.keyCode) {
+                        KeyEvent.KEYCODE_BACK -> { onBack(); true }
+                        KeyEvent.KEYCODE_DPAD_UP -> {
+                            val newPitch = (pitch + 1).coerceAtMost(3)
+                            if (newPitch != pitch) {
+                                pitch = newPitch
+                                switchAudioVariant(pitch, vocal.value)
+                            }
+                            true
                         }
-                        true
-                    }
-                    KeyEvent.KEYCODE_DPAD_LEFT -> {
-                        val newIdx = (vocalIndex - 1 + KaraokeApi.VOCALS.size) % KaraokeApi.VOCALS.size
-                        vocalIndex = newIdx
-                        switchAudioVariant(pitch, KaraokeApi.VOCALS[newIdx].value)
-                        true
-                    }
-                    KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                        val newIdx = (vocalIndex + 1) % KaraokeApi.VOCALS.size
-                        vocalIndex = newIdx
-                        switchAudioVariant(pitch, KaraokeApi.VOCALS[newIdx].value)
-                        true
-                    }
-                    KeyEvent.KEYCODE_PROG_RED,
-                    KeyEvent.KEYCODE_DPAD_CENTER,
-                    KeyEvent.KEYCODE_L -> {
-                        if (!nativeLyrics && song.hasOverlay) {
-                            val newIdx = (lyricsModeIndex + 1) % Settings.LYRICS_MODES.size
-                            lyricsModeIndex = newIdx
-                            switchVideo(Settings.LYRICS_MODES[newIdx].videoVariant)
+                        KeyEvent.KEYCODE_DPAD_DOWN -> {
+                            val newPitch = (pitch - 1).coerceAtLeast(-3)
+                            if (newPitch != pitch) {
+                                pitch = newPitch
+                                switchAudioVariant(pitch, vocal.value)
+                            }
+                            true
                         }
-                        true
+                        KeyEvent.KEYCODE_DPAD_LEFT -> {
+                            val newIdx = (vocalIndex - 1 + KaraokeApi.VOCALS.size) % KaraokeApi.VOCALS.size
+                            vocalIndex = newIdx
+                            switchAudioVariant(pitch, KaraokeApi.VOCALS[newIdx].value)
+                            true
+                        }
+                        KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                            val newIdx = (vocalIndex + 1) % KaraokeApi.VOCALS.size
+                            vocalIndex = newIdx
+                            switchAudioVariant(pitch, KaraokeApi.VOCALS[newIdx].value)
+                            true
+                        }
+                        KeyEvent.KEYCODE_PROG_RED,
+                        KeyEvent.KEYCODE_DPAD_CENTER,
+                        KeyEvent.KEYCODE_L -> {
+                            if (!nativeLyrics && song.hasOverlay) {
+                                val newIdx = (lyricsModeIndex + 1) % Settings.LYRICS_MODES.size
+                                lyricsModeIndex = newIdx
+                                switchVideo(Settings.LYRICS_MODES[newIdx].videoVariant)
+                            }
+                            true
+                        }
+                        KeyEvent.KEYCODE_PROG_BLUE,
+                        KeyEvent.KEYCODE_SEARCH,
+                        KeyEvent.KEYCODE_S -> {
+                            searchOpen = true
+                            true
+                        }
+                        else -> false
                     }
-                    else -> false
                 }
             }
-            .focusable(),
+            .focusRequester(rootFocusRequester)
+            .focusable(enabled = !searchOpen),
     ) {
         // Video surface
         AndroidView(
@@ -450,6 +491,13 @@ fun PlayerScreen(
                         color = Color.White,
                     )
                 }
+                if (queue.isNotEmpty()) {
+                    Text(
+                        text = "Queue: ${queue.size}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White,
+                    )
+                }
             }
         }
 
@@ -472,7 +520,27 @@ fun PlayerScreen(
                 if (!nativeLyrics && song.hasOverlay) {
                     Text("OK Lyrics", color = Color.White, style = MaterialTheme.typography.bodySmall)
                 }
+                Text("Blue Search", color = Color.White, style = MaterialTheme.typography.bodySmall)
             }
+        }
+
+        // Search & queue panel — right third of the screen, playback continues
+        if (searchOpen) {
+            PlayerSearchPanel(
+                songs = songs,
+                currentSong = song,
+                queue = queue,
+                baseUrl = baseUrl,
+                onQueueSong = onQueueSong,
+                onRemoveQueued = onRemoveQueued,
+                onClearQueue = onClearQueue,
+                onClose = {
+                    searchOpen = false
+                    keyboardController?.hide()
+                },
+                searchFocusRequester = searchFocusRequester,
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
         }
     }
 }

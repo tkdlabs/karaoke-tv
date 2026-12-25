@@ -9,6 +9,9 @@ vocal-level control, and sing along with synced lyrics.
 ## Features
 
 - Song library with thumbnails and durations
+- Search songs by title or artist, both in the library and during playback
+- Playback queue: search while singing, queue upcoming songs, remove or clear
+  queued songs without interrupting the current song
 - Pitch shifting from -3 to +3 semitones
 - Vocal level switching: Off, Guide (25%), Full (100%)
 - Two lyrics modes:
@@ -75,10 +78,17 @@ Settings are stored with Android DataStore and can be changed at any time.
 | D-pad up / down | Pitch up / down |
 | D-pad left / right | Vocal level: Off → Guide → Full |
 | OK / red / `L` | Cycle lyrics mode (video overlay mode only) |
-| Back | Leave player / screen |
+| Blue / Search / `S` | Open or close the search & queue panel while playing |
+| Back | Close search panel, or leave player / screen |
 
-The on-screen HUD shows the current pitch, vocal level, and lyrics mode, then
-hides after a few seconds.
+In the library, focus the search field and press OK to type a song or artist.
+While playing, the search and queue panel slides in over the right third of the
+screen and playback continues uninterrupted. Select a search result to add it
+to the queue; select a queued song to remove it, or clear the whole queue. The
+next queued song starts automatically when the current song ends.
+
+The on-screen HUD shows the current pitch, vocal level, lyrics mode, and queue
+size, then hides after a few seconds.
 
 ## Backend API
 
@@ -95,6 +105,9 @@ GET /api/songs/{id}/lyrics?romanize=<bool>
 ## Architecture
 
 - Kotlin + Jetpack Compose for TV
+- Client-side song/artist search over the loaded library
+- Playback queue stored in `MainActivity`, with a non-interrupting right-side
+  search/queue panel in the player
 - Media3 ExoPlayer: one muted video player, two audio players for variant
   preloading and switching
 - Retrofit + Moshi for the backend API

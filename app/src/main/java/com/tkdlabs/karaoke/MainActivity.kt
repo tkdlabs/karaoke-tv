@@ -35,8 +35,15 @@ class MainActivity : ComponentActivity() {
                 val defaultLyricsMode by settings.defaultLyricsMode.collectAsState(initial = Settings.DEFAULT_LYRICS_MODE)
                 val defaultLyricsSource by settings.defaultLyricsSource.collectAsState(initial = Settings.DEFAULT_LYRICS_SOURCE)
                 var songsState by remember { mutableStateOf<SongsState>(SongsState.Loading) }
-                var selectedSong by remember { mutableStateOf<Song?>(null) }
+                var currentSong by remember { mutableStateOf<Song?>(null) }
+                var queue by remember { mutableStateOf<List<Song>>(emptyList()) }
                 val scope = rememberCoroutineScope()
+                val playableSongs = remember(songsState) {
+                    (songsState as? SongsState.Success)
+                        ?.songs
+                        ?.filter { it.isPlayable }
+                        .orEmpty()
+                }
 
                 // Build the API client only when a backend URL has been configured.
                 val api: KaraokeApi? = remember(baseUrl) {
@@ -72,7 +79,8 @@ class MainActivity : ComponentActivity() {
                             state = songsState,
                             baseUrl = baseUrl ?: "",
                             onSongSelected = { song ->
-                                selectedSong = song
+                                currentSong = song
+                                queue = emptyList()
                                 navController.navigate("player")
                             },
                             onSettingsClick = {
@@ -82,16 +90,44 @@ class MainActivity : ComponentActivity() {
                     }
 
                     composable("player") {
-                        selectedSong?.let { song ->
-                            api?.let { client ->
+                        val song = currentSong
+                        val client = api
+                        if (song != null && client != null) {
+                            key(song.id) {
                                 PlayerScreen(
                                     song = song,
                                     baseUrl = baseUrl ?: "",
                                     api = client,
+                                    songs = playableSongs,
+                                    queue = queue,
                                     defaultVocalIndex = defaultVocalIndex,
                                     defaultLyricsMode = defaultLyricsMode,
                                     nativeLyrics = defaultLyricsSource == 1,
-                                    onBack = { navController.popBackStack() },
+                                    onQueueSong = { queued ->
+                                        if (queued.id != song.id && queue.none { it.id == queued.id }) {
+                                            queue = queue + queued
+                                        }
+                                    },
+                                    onRemoveQueued = { index ->
+                                        queue = queue.filterIndexed { i, _ -> i != index }
+                                    },
+                                    onClearQueue = { queue = emptyList() },
+                                    onSongEnded = {
+                                        val next = queue.firstOrNull()
+                                        if (next != null) {
+                                            currentSong = next
+                                            queue = queue.drop(1)
+                                        } else {
+                                            currentSong = null
+                                            queue = emptyList()
+                                            navController.popBackStack()
+                                        }
+                                    },
+                                    onBack = {
+                                        currentSong = null
+                                        queue = emptyList()
+                                        navController.popBackStack()
+                                    },
                                 )
                             }
                         }

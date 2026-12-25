@@ -62,14 +62,19 @@ The app expects the karaoke backend on the configured base URL:
 | D-pad up / down | Pitch up / down |
 | D-pad left / right | Vocal level: Off → Guide → Full |
 | OK / red / `L` | Cycle lyrics mode (video overlay mode only) |
-| Back | Leave player / screen |
+| Blue / Search / `S` | Open/close in-player search & queue panel |
+| Back | Close search panel, or leave player / screen |
 
 ## Architecture
 
-- `MainActivity.kt` — navigation, Retrofit client, DataStore settings
-- `ui/SongGridScreen.kt` — song library and first-run setup state
+- `MainActivity.kt` — navigation, Retrofit client, DataStore settings, current
+  song and playback queue state
+- `ui/SongGridScreen.kt` — song library, search and first-run setup state
 - `ui/PlayerScreen.kt` — muted video player + two audio ExoPlayer instances for
   seamless variant switching, drift correction, native lyric overlay
+- `ui/PlayerSearchPanel.kt` — right-side 1/3-width search and queue overlay
+  shown during playback
+- `ui/SongSearch.kt` — song/artist search matching and shared search field
 - `ui/SettingsScreen.kt` — backend URL, default vocal level, lyrics defaults
 - `data/Settings.kt` — DataStore preferences and URL normalization
 - `data/KaraokeApi.kt` — Retrofit interface and stream URL helpers

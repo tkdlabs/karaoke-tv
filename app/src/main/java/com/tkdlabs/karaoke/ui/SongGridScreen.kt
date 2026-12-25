@@ -3,6 +3,7 @@ package com.tkdlabs.karaoke.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,6 +29,8 @@ fun SongGridScreen(
   onSettingsClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  var query by rememberSaveable { mutableStateOf("") }
+
   Column(modifier = modifier.fillMaxSize().padding(24.dp)) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
@@ -53,18 +56,29 @@ fun SongGridScreen(
         if (playable.isEmpty()) {
           EmptyScreen()
         } else {
-          TvLazyVerticalGrid(
-            columns = TvGridCells.Adaptive(200.dp),
-            contentPadding = PaddingValues(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-          ) {
-            items(playable, key = { it.id }) { song ->
-              SongCard(
-                song = song,
-                baseUrl = baseUrl,
-                onClick = { onSongSelected(song) },
-              )
+          val filtered = remember(playable, query) { filterSongsByQuery(playable, query) }
+          SongSearchField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+          )
+          if (filtered.isEmpty()) {
+            NoMatchesScreen(query = query)
+          } else {
+            TvLazyVerticalGrid(
+              columns = TvGridCells.Adaptive(200.dp),
+              modifier = Modifier.fillMaxWidth().weight(1f),
+              contentPadding = PaddingValues(8.dp),
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+              verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+              items(filtered, key = { it.id }) { song ->
+                SongCard(
+                  song = song,
+                  baseUrl = baseUrl,
+                  onClick = { onSongSelected(song) },
+                )
+              }
             }
           }
         }
@@ -159,6 +173,19 @@ private fun EmptyScreen() {
     Text(
       text = "No songs found",
       color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+  }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun NoMatchesScreen(query: String) {
+  Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Text(
+      text = "No songs match “${query.trim()}”",
+      style = MaterialTheme.typography.bodyLarge,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      textAlign = TextAlign.Center,
     )
   }
 }
