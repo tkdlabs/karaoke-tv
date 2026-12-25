@@ -54,7 +54,8 @@ fun PlayerScreen(
     api: KaraokeApi,
     songs: List<Song>,
     queue: List<Song>,
-    defaultVocalIndex: Int,
+    vocalIndex: Int,
+    onVocalIndexChange: (Int) -> Unit,
     defaultLyricsMode: Int,
     nativeLyrics: Boolean,
     onQueueSong: (Song) -> Unit,
@@ -70,7 +71,6 @@ fun PlayerScreen(
     val currentOnSongEnded = rememberUpdatedState(onSongEnded)
 
     var pitch by remember { mutableIntStateOf(0) }
-    var vocalIndex by remember { mutableIntStateOf(defaultVocalIndex) }
     var lyricsModeIndex by remember {
         mutableIntStateOf(if (song.hasOverlay && !nativeLyrics) defaultLyricsMode else 0)
     }
@@ -442,13 +442,13 @@ fun PlayerScreen(
                         }
                         KeyEvent.KEYCODE_DPAD_LEFT -> {
                             val newIdx = (vocalIndex - 1 + KaraokeApi.VOCALS.size) % KaraokeApi.VOCALS.size
-                            vocalIndex = newIdx
+                            onVocalIndexChange(newIdx)
                             switchAudioVariant(pitch, KaraokeApi.VOCALS[newIdx].value)
                             true
                         }
                         KeyEvent.KEYCODE_DPAD_RIGHT -> {
                             val newIdx = (vocalIndex + 1) % KaraokeApi.VOCALS.size
-                            vocalIndex = newIdx
+                            onVocalIndexChange(newIdx)
                             switchAudioVariant(pitch, KaraokeApi.VOCALS[newIdx].value)
                             true
                         }

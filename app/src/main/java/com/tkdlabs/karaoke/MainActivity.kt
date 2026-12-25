@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
                 var songsState by remember { mutableStateOf<SongsState>(SongsState.Loading) }
                 var currentSong by remember { mutableStateOf<Song?>(null) }
                 var queue by remember { mutableStateOf<List<Song>>(emptyList()) }
+                var vocalIndex by remember { mutableIntStateOf(Settings.DEFAULT_VOCAL_INDEX) }
                 val scope = rememberCoroutineScope()
                 val playableSongs = remember(songsState) {
                     (songsState as? SongsState.Success)
@@ -86,6 +87,7 @@ class MainActivity : ComponentActivity() {
                             onSongSelected = { song ->
                                 currentSong = song
                                 queue = emptyList()
+                                vocalIndex = defaultVocalIndex
                                 navController.navigate("player")
                             },
                             onSettingsClick = {
@@ -105,7 +107,8 @@ class MainActivity : ComponentActivity() {
                                     api = client,
                                     songs = playableSongs,
                                     queue = queue,
-                                    defaultVocalIndex = defaultVocalIndex,
+                                    vocalIndex = vocalIndex,
+                                    onVocalIndexChange = { vocalIndex = it },
                                     defaultLyricsMode = defaultLyricsMode,
                                     nativeLyrics = defaultLyricsSource == 1,
                                     onQueueSong = { queued ->
