@@ -69,6 +69,7 @@ class Settings(private val context: Context) {
         const val DEFAULT_LYRICS_MODE = 1 // Lyrics (original language)
         const val DEFAULT_LYRICS_SOURCE = 0 // Video overlay
         val DEFAULT_FILLER_SONG_ID: String? = null // Filler disabled
+        const val RANDOM_FILLER_SONG_ID = "__random__"
 
         // Lyrics modes: 0=Off, 1=Lyrics, 2=Romanized (video overlay variants)
         val LYRICS_MODES = listOf(

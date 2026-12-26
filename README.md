@@ -12,8 +12,9 @@ vocal-level control, and sing along with synced lyrics.
 - Search songs by title or artist, both in the library and during playback
 - Playback queue: search while singing, queue upcoming songs, remove or clear
   queued songs without interrupting the current song
-- Configurable filler song: when the queue is empty, plays random 30-second
-  fragments with audio crossfades and a prompt to pick the next song
+- Configurable filler song (a specific song, or a random song each 30-second
+  clip): when the queue is empty, plays random fragments with audio crossfades
+  and a prompt to pick the next song
 - Pitch shifting from -3 to +3 semitones
 - Vocal level switching: Off, Guide (25%), Full (100%)
 - Two lyrics modes:
@@ -73,7 +74,8 @@ For a USB-connected device, `adb reverse tcp:8001 tcp:8001` lets you use
 
 Settings are stored with Android DataStore and can be changed at any time.
 **Filler Song** in Settings selects the song played in random 30-second
-fragments when the queue empties; choose **Off** to return to the library
+fragments when the queue empties. Choose **Random** to alternate to a random
+playable song for each 30-second clip, or **Off** to return to the library
 immediately instead.
 
 ## Remote controls

@@ -48,6 +48,12 @@ private const val FILLER_CROSSFADE_MS = 800L
 private const val FILLER_FADE_STEP_MS = 50L
 private const val FILLER_MIN_GAP_MS = 15_000L
 
+private data class FillerSegment(
+    val song: Song,
+    val startMs: Long,
+    val fragmentMs: Long,
+)
+
 internal fun pickFillerFragmentStart(
     durationMs: Long,
     fragmentMs: Long,
@@ -78,6 +84,7 @@ fun FillerPlayerScreen(
     song: Song,
     baseUrl: String,
     songs: List<Song>,
+    randomizeSongs: Boolean,
     vocalIndex: Int,
     onPickSong: (Song) -> Unit,
     onBack: () -> Unit,
@@ -87,6 +94,7 @@ fun FillerPlayerScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
 
     var searchOpen by remember { mutableStateOf(false) }
+    var currentFillerSong by remember(song.id) { mutableStateOf(song) }
     val rootFocusRequester = remember { FocusRequester() }
     val searchFocusRequester = remember { FocusRequester() }
 
@@ -123,7 +131,6 @@ fun FillerPlayerScreen(
         val vocal = KaraokeApi.VOCALS.getOrElse(vocalIndex) {
             KaraokeApi.VOCALS[Settings.DEFAULT_VOCAL_INDEX]
         }
-        val audioUrl = KaraokeApi.variantUrl(baseUrl, song.id, 0, vocal.value)
         val videoUrl = KaraokeApi.videoUrl(baseUrl, song.id, "original")
 
         videoPlayer.setMediaItem(MediaItem.fromUri(videoUrl))
@@ -132,51 +139,75 @@ fun FillerPlayerScreen(
 
         val declaredDurationMs = ((song.duration ?: 0.0) * 1000).toLong()
         val playerDurationMs = videoPlayer.duration.takeIf { it > 0 } ?: 0L
-        val totalDurationMs = playerDurationMs.takeIf { it > 0 } ?: declaredDurationMs
-        val fragmentMs = if (totalDurationMs > 0) {
-            minOf(FILLER_FRAGMENT_MS, totalDurationMs)
-        } else {
-            FILLER_FRAGMENT_MS
-        }
+        val initialDurationMs = playerDurationMs.takeIf { it > 0 }
+            ?: declaredDurationMs.takeIf { it > 0 }
+            ?: FILLER_FRAGMENT_MS
 
         val random = Random(System.currentTimeMillis())
+        val durationCache = mutableMapOf(song.id to initialDurationMs)
+
+        fun durationMsFor(target: Song): Long =
+            durationCache[target.id]
+                ?: ((target.duration ?: 0.0) * 1000).toLong().takeIf { it > 0 }
+                ?: FILLER_FRAGMENT_MS
+
+        fun createSegment(target: Song, previousStartMs: Long?): FillerSegment {
+            val totalDurationMs = durationMsFor(target)
+            val fragmentMs = minOf(FILLER_FRAGMENT_MS, totalDurationMs)
+            val startMs = pickFillerFragmentStart(
+                durationMs = totalDurationMs,
+                fragmentMs = fragmentMs,
+                previousStartMs = previousStartMs,
+                random = random,
+            )
+            return FillerSegment(song = target, startMs = startMs, fragmentMs = fragmentMs)
+        }
+
         var active = audioPlayerA
         var idle = audioPlayerB
-        var currentStartMs = pickFillerFragmentStart(
-            durationMs = totalDurationMs,
-            fragmentMs = fragmentMs,
-            previousStartMs = null,
-            random = random,
-        )
+        var currentSegment = createSegment(song, previousStartMs = null)
+        currentFillerSong = song
 
-        suspend fun prepareFragment(player: ExoPlayer, startMs: Long) {
+        suspend fun prepareFragment(player: ExoPlayer, segment: FillerSegment) {
             player.stop()
             player.volume = 0f
+            val audioUrl = KaraokeApi.variantUrl(baseUrl, segment.song.id, 0, vocal.value)
             player.setMediaItem(MediaItem.fromUri(audioUrl))
             player.prepare()
             awaitReady(player)
-            player.seekTo(startMs)
+            player.seekTo(segment.startMs)
             awaitReady(player)
         }
 
-        prepareFragment(active, currentStartMs)
-        videoPlayer.seekTo(currentStartMs)
+        prepareFragment(active, currentSegment)
+        videoPlayer.seekTo(currentSegment.startMs)
         videoPlayer.play()
         active.volume = 1f
         active.play()
 
+        fun nextSegment(): FillerSegment {
+            val nextSong = if (randomizeSongs && songs.isNotEmpty()) {
+                songs.filter { it.id != currentSegment.song.id }
+                    .ifEmpty { songs }
+                    .random(random)
+            } else {
+                currentSegment.song
+            }
+            val previousStart = if (nextSong.id == currentSegment.song.id) {
+                currentSegment.startMs
+            } else {
+                null
+            }
+            return createSegment(nextSong, previousStart)
+        }
+
         while (isActive) {
-            val nextStartMs = pickFillerFragmentStart(
-                durationMs = totalDurationMs,
-                fragmentMs = fragmentMs,
-                previousStartMs = currentStartMs,
-                random = random,
-            )
+            val next = nextSegment()
 
             coroutineScope {
-                val preload = async { prepareFragment(idle, nextStartMs) }
+                val preload = async { prepareFragment(idle, next) }
 
-                while (active.currentPosition < currentStartMs + fragmentMs &&
+                while (active.currentPosition < currentSegment.startMs + currentSegment.fragmentMs &&
                     active.playbackState != Player.STATE_ENDED
                 ) {
                     delay(50)
@@ -185,8 +216,25 @@ fun FillerPlayerScreen(
 
                 idle.volume = 0f
                 idle.play()
-                videoPlayer.seekTo(nextStartMs)
-                videoPlayer.play()
+
+                val nextVideoSwitch = if (next.song.id != currentSegment.song.id) {
+                    videoPlayer.setMediaItem(
+                        MediaItem.fromUri(KaraokeApi.videoUrl(baseUrl, next.song.id, "original")),
+                    )
+                    videoPlayer.prepare()
+                    async {
+                        awaitReady(videoPlayer)
+                        videoPlayer.duration.takeIf { it > 0 }?.let { duration ->
+                            durationCache[next.song.id] = duration
+                        }
+                        videoPlayer.seekTo(next.startMs)
+                        videoPlayer.play()
+                    }
+                } else {
+                    videoPlayer.seekTo(next.startMs)
+                    videoPlayer.play()
+                    null
+                }
 
                 val steps = (FILLER_CROSSFADE_MS / FILLER_FADE_STEP_MS).toInt().coerceAtLeast(1)
                 for (step in 1..steps) {
@@ -195,6 +243,7 @@ fun FillerPlayerScreen(
                     active.volume = 1f - progress
                     delay(FILLER_FADE_STEP_MS)
                 }
+                nextVideoSwitch?.await()
                 idle.volume = 1f
                 active.volume = 0f
 
@@ -202,7 +251,8 @@ fun FillerPlayerScreen(
                 active = idle
                 idle = old
                 old.pause()
-                currentStartMs = nextStartMs
+                currentSegment = next
+                currentFillerSong = next.song
             }
         }
     }
@@ -319,7 +369,7 @@ fun FillerPlayerScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Now playing filler: ${song.title}",
+                    text = "Now playing filler: ${currentFillerSong.title}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.75f),
                     textAlign = TextAlign.Center,
@@ -342,7 +392,7 @@ fun FillerPlayerScreen(
         if (searchOpen) {
             PlayerSearchPanel(
                 songs = songs,
-                currentSong = song,
+                currentSong = currentFillerSong,
                 queue = emptyList(),
                 baseUrl = baseUrl,
                 onQueueSong = { picked ->

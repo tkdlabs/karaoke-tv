@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
                 var songsState by remember { mutableStateOf<SongsState>(SongsState.Loading) }
                 var currentSong by remember { mutableStateOf<Song?>(null) }
                 var fillerActive by remember { mutableStateOf(false) }
+                var activeFillerSong by remember { mutableStateOf<Song?>(null) }
                 var queue by remember { mutableStateOf<List<Song>>(emptyList()) }
                 var vocalIndex by remember { mutableIntStateOf(Settings.DEFAULT_VOCAL_INDEX) }
                 val scope = rememberCoroutineScope()
@@ -49,8 +50,10 @@ class MainActivity : ComponentActivity() {
                         ?.filter { it.isPlayable }
                         .orEmpty()
                 }
-                val fillerSong = remember(playableSongs, fillerSongId) {
-                    fillerSongId?.let { id -> playableSongs.firstOrNull { it.id == id } }
+                val configuredFillerSong = remember(playableSongs, fillerSongId) {
+                    fillerSongId
+                        ?.takeUnless { it == Settings.RANDOM_FILLER_SONG_ID }
+                        ?.let { id -> playableSongs.firstOrNull { it.id == id } }
                 }
 
                 // Build the API client only when a backend URL has been configured.
@@ -93,6 +96,7 @@ class MainActivity : ComponentActivity() {
                             onSongSelected = { song ->
                                 currentSong = song
                                 fillerActive = false
+                                activeFillerSong = null
                                 queue = emptyList()
                                 vocalIndex = defaultVocalIndex
                                 navController.navigate("player")
@@ -106,21 +110,24 @@ class MainActivity : ComponentActivity() {
                     composable("player") {
                         val song = currentSong
                         val client = api
-                        val filler = fillerSong
+                        val filler = activeFillerSong
                         when {
                             fillerActive && filler != null && client != null -> {
                                 FillerPlayerScreen(
                                     song = filler,
                                     baseUrl = baseUrl ?: "",
                                     songs = playableSongs,
+                                    randomizeSongs = fillerSongId == Settings.RANDOM_FILLER_SONG_ID,
                                     vocalIndex = vocalIndex,
                                     onPickSong = { picked ->
                                         fillerActive = false
+                                        activeFillerSong = null
                                         currentSong = picked
                                         queue = emptyList()
                                     },
                                     onBack = {
                                         fillerActive = false
+                                        activeFillerSong = null
                                         currentSong = null
                                         queue = emptyList()
                                         navController.popBackStack()
@@ -150,17 +157,26 @@ class MainActivity : ComponentActivity() {
                                         onClearQueue = { queue = emptyList() },
                                         onSongEnded = {
                                             val next = queue.firstOrNull()
-                                            when {
-                                                next != null -> {
-                                                    currentSong = next
-                                                    queue = queue.drop(1)
+                                            if (next != null) {
+                                                currentSong = next
+                                                queue = queue.drop(1)
+                                            } else {
+                                                val chosenFiller = if (fillerSongId == Settings.RANDOM_FILLER_SONG_ID) {
+                                                    val candidates = playableSongs
+                                                        .filter { it.id != song.id }
+                                                        .ifEmpty { playableSongs }
+                                                    candidates.randomOrNull()
+                                                } else {
+                                                    configuredFillerSong
                                                 }
-                                                filler != null -> {
+                                                if (chosenFiller != null) {
+                                                    activeFillerSong = chosenFiller
                                                     fillerActive = true
                                                     currentSong = null
                                                     queue = emptyList()
-                                                }
-                                                else -> {
+                                                } else {
+                                                    fillerActive = false
+                                                    activeFillerSong = null
                                                     currentSong = null
                                                     queue = emptyList()
                                                     navController.popBackStack()
@@ -169,6 +185,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onBack = {
                                             fillerActive = false
+                                            activeFillerSong = null
                                             currentSong = null
                                             queue = emptyList()
                                             navController.popBackStack()

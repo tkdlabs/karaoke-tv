@@ -214,10 +214,15 @@ fun SettingsScreen(
                     SettingsCard {
                         SectionHeader(
                             title = "Filler Song",
-                            description = "Plays random 30-second clips when the queue is empty",
+                            description = "Plays random 30-second clips when the queue is empty. Random switches songs each clip.",
                         )
-                        val selectedFillerId = currentFillerSongId?.takeIf { id ->
-                            playableSongs.any { it.id == id }
+                        val selectedFillerId = when {
+                            currentFillerSongId == Settings.RANDOM_FILLER_SONG_ID ->
+                                Settings.RANDOM_FILLER_SONG_ID
+                            currentFillerSongId != null &&
+                                playableSongs.any { it.id == currentFillerSongId } ->
+                                currentFillerSongId
+                            else -> null
                         }
                         TvLazyRow(
                             modifier = Modifier
@@ -230,6 +235,13 @@ fun SettingsScreen(
                                     label = "Off",
                                     selected = selectedFillerId == null,
                                     onClick = { onSaveFillerSongId(null) },
+                                )
+                            }
+                            item(key = "random") {
+                                FillerOptionButton(
+                                    label = "Random",
+                                    selected = selectedFillerId == Settings.RANDOM_FILLER_SONG_ID,
+                                    onClick = { onSaveFillerSongId(Settings.RANDOM_FILLER_SONG_ID) },
                                 )
                             }
                             items(playableSongs, key = { it.id }) { song ->

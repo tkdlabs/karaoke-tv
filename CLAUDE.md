@@ -74,8 +74,8 @@ The app expects the karaoke backend on the configured base URL:
 - `ui/PlayerScreen.kt` — muted video player + two audio ExoPlayer instances for
   seamless variant switching, drift correction, native lyric overlay
 - `ui/FillerPlayerScreen.kt` — queue-empty filler mode: random 30-second
-  fragments of the configured filler song with audio crossfades and a
-  pick-next-song overlay/search
+  fragments with audio crossfades, either from one configured song or a random
+  song per clip, plus a pick-next-song overlay/search
 - `ui/PlayerSearchPanel.kt` — right-side 1/3-width search and queue overlay
   shown during playback
 - `ui/SongSearch.kt` — song/artist search matching and shared search field
