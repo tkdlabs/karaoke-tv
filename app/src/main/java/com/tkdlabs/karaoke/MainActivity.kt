@@ -48,8 +48,8 @@ class MainActivity : ComponentActivity() {
                 var activeFillerSong by remember { mutableStateOf<Song?>(null) }
                 var queue by remember { mutableStateOf<List<Song>>(emptyList()) }
                 var vocalIndex by remember { mutableIntStateOf(Settings.DEFAULT_VOCAL_INDEX) }
-                var queueTransitionTrigger by remember { mutableIntStateOf(0) }
-                var queueTransitionReady by remember { mutableStateOf(false) }
+                var transitionTrigger by remember { mutableIntStateOf(0) }
+                var transitionReady by remember { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()
                 val playableSongs = remember(songsState) {
                     (songsState as? SongsState.Success)
@@ -107,6 +107,8 @@ class MainActivity : ComponentActivity() {
                                     activeFillerSong = null
                                     queue = emptyList()
                                     vocalIndex = defaultVocalIndex
+                                    transitionReady = false
+                                    transitionTrigger += 1
                                     navController.navigate("player")
                                 },
                                 onSettingsClick = {
@@ -133,12 +135,15 @@ class MainActivity : ComponentActivity() {
                                             activeFillerSong = null
                                             currentSong = picked
                                             queue = emptyList()
+                                            transitionReady = false
+                                            transitionTrigger += 1
                                         },
                                         onBack = {
                                             fillerActive = false
                                             activeFillerSong = null
                                             currentSong = null
                                             queue = emptyList()
+                                            transitionReady = true
                                             navController.popBackStack()
                                         },
                                     )
@@ -167,8 +172,8 @@ class MainActivity : ComponentActivity() {
                                             onSkipToNext = {
                                                 val next = queue.firstOrNull()
                                                 if (next != null) {
-                                                    queueTransitionReady = false
-                                                    queueTransitionTrigger += 1
+                                                    transitionReady = false
+                                                    transitionTrigger += 1
                                                     currentSong = next
                                                     queue = queue.drop(1)
                                                 }
@@ -176,8 +181,8 @@ class MainActivity : ComponentActivity() {
                                             onSongEnded = {
                                                 val next = queue.firstOrNull()
                                                 if (next != null) {
-                                                    queueTransitionReady = false
-                                                    queueTransitionTrigger += 1
+                                                    transitionReady = false
+                                                    transitionTrigger += 1
                                                     currentSong = next
                                                     queue = queue.drop(1)
                                                 } else {
@@ -194,23 +199,26 @@ class MainActivity : ComponentActivity() {
                                                         fillerActive = true
                                                         currentSong = null
                                                         queue = emptyList()
+                                                        transitionReady = true
                                                     } else {
                                                         fillerActive = false
                                                         activeFillerSong = null
                                                         currentSong = null
                                                         queue = emptyList()
+                                                        transitionReady = true
                                                         navController.popBackStack()
                                                     }
                                                 }
                                             },
                                             onReady = {
-                                                queueTransitionReady = true
+                                                transitionReady = true
                                             },
                                             onBack = {
                                                 fillerActive = false
                                                 activeFillerSong = null
                                                 currentSong = null
                                                 queue = emptyList()
+                                                transitionReady = true
                                                 navController.popBackStack()
                                             },
                                         )
@@ -248,8 +256,8 @@ class MainActivity : ComponentActivity() {
                     }
 
                     TransitionOverlay(
-                        trigger = queueTransitionTrigger,
-                        ready = queueTransitionReady,
+                        trigger = transitionTrigger,
+                        ready = transitionReady,
                         config = transitionConfig,
                         modifier = Modifier.fillMaxSize(),
                     )
