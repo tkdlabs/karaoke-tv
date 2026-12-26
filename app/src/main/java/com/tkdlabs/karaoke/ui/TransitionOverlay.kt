@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.tkdlabs.karaoke.data.TransitionConfig
+import com.tkdlabs.karaoke.util.TransitionChimes
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.cos
@@ -468,6 +469,9 @@ fun TransitionOverlay(
             generateSparkleScene(resolveStyle(cfg, trigger), seed)
         } else {
             null
+        }
+        if (cfg.sparks && cfg.chimes) {
+            TransitionChimes.play(seed)
         }
         scrimAlpha.snapTo(0f)
         sparksProgress.snapTo(0f)

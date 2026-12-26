@@ -16,8 +16,8 @@ vocal-level control, and sing along with synced lyrics.
   clip): when the queue is empty, plays random fragments with audio crossfades
   and a prompt to pick the next song
 - Alternating glitter-wave / star-twinkle / sparks + fade transition effects
-  between queued songs and filler clips (configurable through hidden developer
-  preferences)
+  with synthesized bar chimes between songs, filler clips, and karaoke starts
+  (configurable through hidden developer preferences)
 - Pitch shifting from -3 to +3 semitones
 - Vocal level switching: Off, Guide (25%), Full (100%)
 - Two lyrics modes:

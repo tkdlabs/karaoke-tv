@@ -24,6 +24,7 @@ class Settings(private val context: Context) {
     private val transitionCrossfadeKey = booleanPreferencesKey("hidden_transition_crossfade")
     private val transitionDurationMsKey = intPreferencesKey("hidden_transition_duration_ms")
     private val transitionSparkleVariantKey = stringPreferencesKey("hidden_transition_sparkle_variant")
+    private val transitionChimesKey = booleanPreferencesKey("hidden_transition_chimes")
 
     val backendUrl: Flow<String> = context.dataStore.data.map { prefs ->
         prefs[backendUrlKey] ?: DEFAULT_URL
@@ -55,6 +56,7 @@ class Settings(private val context: Context) {
                 ?.lowercase()
                 ?.takeIf { it in SPARKLE_VARIANTS }
                 ?: DEFAULT_TRANSITION_CONFIG.sparkleVariant,
+            chimes = prefs[transitionChimesKey] ?: DEFAULT_TRANSITION_CONFIG.chimes,
         )
     }
 
@@ -86,10 +88,12 @@ class Settings(private val context: Context) {
         crossfade: Boolean? = null,
         durationMs: Int? = null,
         sparkleVariant: String? = null,
+        chimes: Boolean? = null,
     ) {
         context.dataStore.edit { prefs ->
             if (sparks != null) prefs[transitionSparksKey] = sparks
             if (crossfade != null) prefs[transitionCrossfadeKey] = crossfade
+            if (chimes != null) prefs[transitionChimesKey] = chimes
             if (durationMs != null) {
                 prefs[transitionDurationMsKey] = durationMs.coerceIn(
                     MIN_TRANSITION_DURATION_MS,
@@ -165,4 +169,5 @@ data class TransitionConfig(
     val crossfade: Boolean = true,
     val durationMs: Int = 1100,
     val sparkleVariant: String = "alternate",
+    val chimes: Boolean = true,
 )

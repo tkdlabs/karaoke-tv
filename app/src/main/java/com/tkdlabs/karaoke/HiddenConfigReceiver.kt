@@ -23,12 +23,16 @@ class HiddenConfigReceiver : BroadcastReceiver() {
                 val crossfade = intent.optionalBoolean("crossfade")
                 val durationMs = intent.optionalInt("duration_ms")
                 val sparkleVariant = intent.getStringExtra("sparkle_variant")
-                if (sparks != null || crossfade != null || durationMs != null || sparkleVariant != null) {
+                val chimes = intent.optionalBoolean("chimes")
+                if (sparks != null || crossfade != null || durationMs != null ||
+                    sparkleVariant != null || chimes != null
+                ) {
                     settings.setTransitionConfig(
                         sparks = sparks,
                         crossfade = crossfade,
                         durationMs = durationMs,
                         sparkleVariant = sparkleVariant,
+                        chimes = chimes,
                     )
                 }
             } finally {

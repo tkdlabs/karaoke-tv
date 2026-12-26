@@ -107,8 +107,9 @@ playback speed for small audio/video drift instead of seeking constantly.
   ```bash
   adb shell am broadcast -a com.tkdlabs.karaoke.action.SET_TRANSITION_CONFIG \
     -n com.tkdlabs.karaoke/.HiddenConfigReceiver \
-    --ez sparks true --ez crossfade true --ei duration_ms 1100 \
+    --ez sparks true --ez crossfade true --ez chimes true --ei duration_ms 1100 \
     --es sparkle_variant alternate
   ```
 
   `sparkle_variant` is `alternate` (default), `wave`, `stars`, or `burst`.
+  `chimes` toggles the synthesized bar-chime sound accompanying sparks.
