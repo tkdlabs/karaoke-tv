@@ -62,6 +62,7 @@ fun PlayerScreen(
     onRemoveQueued: (Int) -> Unit,
     onClearQueue: () -> Unit,
     onSongEnded: () -> Unit,
+    onReady: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -69,6 +70,7 @@ fun PlayerScreen(
     val scope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
     val currentOnSongEnded = rememberUpdatedState(onSongEnded)
+    val currentOnReady = rememberUpdatedState(onReady)
 
     var pitch by remember { mutableIntStateOf(0) }
     var lyricsModeIndex by remember {
@@ -149,6 +151,7 @@ fun PlayerScreen(
 
         videoPlayer.play()
         audioPlayer.play()
+        currentOnReady.value()
     }
 
     // Fetch LRC lyrics when in native mode

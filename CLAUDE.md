@@ -79,6 +79,8 @@ The app expects the karaoke backend on the configured base URL:
 - `ui/PlayerSearchPanel.kt` — right-side 1/3-width search and queue overlay
   shown during playback
 - `ui/SongSearch.kt` — song/artist search matching and shared search field
+- `ui/TransitionOverlay.kt` — sparks + fade playback transition overlay used for
+  queued song changes and filler clip boundaries
 - `ui/SettingsScreen.kt` — backend URL, default vocal level, lyrics defaults,
   filler song picker
 - `data/Settings.kt` — DataStore preferences and URL normalization
@@ -98,3 +100,11 @@ playback speed for small audio/video drift instead of seeking constantly.
   boxes is not exposed to apps; future pitch-scoring work should assume a USB
   microphone.
 - CI builds the debug APK with JDK 17 and Android SDK 34 (`.github/workflows/build.yml`).
+- Hidden transition effects config lives in DataStore (`hidden_transition_*`) and
+  is not shown in Settings. Change it over adb:
+
+  ```bash
+  adb shell am broadcast -a com.tkdlabs.karaoke.action.SET_TRANSITION_CONFIG \
+    -n com.tkdlabs.karaoke/.HiddenConfigReceiver \
+    --ez sparks true --ez crossfade true --ei duration_ms 1100
+  ```

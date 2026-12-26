@@ -36,6 +36,7 @@ import androidx.tv.material3.Text
 import com.tkdlabs.karaoke.data.KaraokeApi
 import com.tkdlabs.karaoke.data.Settings
 import com.tkdlabs.karaoke.data.Song
+import com.tkdlabs.karaoke.data.TransitionConfig
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -85,6 +86,7 @@ fun FillerPlayerScreen(
     baseUrl: String,
     songs: List<Song>,
     randomizeSongs: Boolean,
+    transitionConfig: TransitionConfig,
     vocalIndex: Int,
     onPickSong: (Song) -> Unit,
     onBack: () -> Unit,
@@ -95,6 +97,8 @@ fun FillerPlayerScreen(
 
     var searchOpen by remember { mutableStateOf(false) }
     var currentFillerSong by remember(song.id) { mutableStateOf(song) }
+    var segmentTransitionTrigger by remember { mutableIntStateOf(0) }
+    val currentTransitionConfig by rememberUpdatedState(transitionConfig)
     val rootFocusRequester = remember { FocusRequester() }
     val searchFocusRequester = remember { FocusRequester() }
 
@@ -216,6 +220,7 @@ fun FillerPlayerScreen(
 
                 idle.volume = 0f
                 idle.play()
+                segmentTransitionTrigger++
 
                 val nextVideoSwitch = if (next.song.id != currentSegment.song.id) {
                     videoPlayer.setMediaItem(
@@ -236,16 +241,22 @@ fun FillerPlayerScreen(
                     null
                 }
 
-                val steps = (FILLER_CROSSFADE_MS / FILLER_FADE_STEP_MS).toInt().coerceAtLeast(1)
-                for (step in 1..steps) {
-                    val progress = step.toFloat() / steps
-                    idle.volume = progress
-                    active.volume = 1f - progress
-                    delay(FILLER_FADE_STEP_MS)
+                if (currentTransitionConfig.crossfade) {
+                    val steps = (FILLER_CROSSFADE_MS / FILLER_FADE_STEP_MS).toInt().coerceAtLeast(1)
+                    for (step in 1..steps) {
+                        val progress = step.toFloat() / steps
+                        idle.volume = progress
+                        active.volume = 1f - progress
+                        delay(FILLER_FADE_STEP_MS)
+                    }
+                    nextVideoSwitch?.await()
+                    idle.volume = 1f
+                    active.volume = 0f
+                } else {
+                    nextVideoSwitch?.await()
+                    idle.volume = 1f
+                    active.volume = 0f
                 }
-                nextVideoSwitch?.await()
-                idle.volume = 1f
-                active.volume = 0f
 
                 val old = active
                 active = idle
@@ -333,6 +344,13 @@ fun FillerPlayerScreen(
                     useController = false
                 }
             },
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        TransitionOverlay(
+            trigger = segmentTransitionTrigger,
+            config = transitionConfig,
+            ready = true,
             modifier = Modifier.fillMaxSize(),
         )
 

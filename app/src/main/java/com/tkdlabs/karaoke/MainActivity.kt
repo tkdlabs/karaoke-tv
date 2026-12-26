@@ -3,7 +3,10 @@ package com.tkdlabs.karaoke
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -15,6 +18,7 @@ import com.tkdlabs.karaoke.ui.PlayerScreen
 import com.tkdlabs.karaoke.ui.SettingsScreen
 import com.tkdlabs.karaoke.ui.SongGridScreen
 import com.tkdlabs.karaoke.ui.SongsState
+import com.tkdlabs.karaoke.ui.TransitionOverlay
 import com.tkdlabs.karaoke.ui.theme.KaraokeTheme
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
@@ -37,12 +41,15 @@ class MainActivity : ComponentActivity() {
                 val defaultLyricsMode by settings.defaultLyricsMode.collectAsState(initial = Settings.DEFAULT_LYRICS_MODE)
                 val defaultLyricsSource by settings.defaultLyricsSource.collectAsState(initial = Settings.DEFAULT_LYRICS_SOURCE)
                 val fillerSongId by settings.fillerSongId.collectAsState(initial = Settings.DEFAULT_FILLER_SONG_ID)
+                val transitionConfig by settings.transitionConfig.collectAsState(initial = Settings.DEFAULT_TRANSITION_CONFIG)
                 var songsState by remember { mutableStateOf<SongsState>(SongsState.Loading) }
                 var currentSong by remember { mutableStateOf<Song?>(null) }
                 var fillerActive by remember { mutableStateOf(false) }
                 var activeFillerSong by remember { mutableStateOf<Song?>(null) }
                 var queue by remember { mutableStateOf<List<Song>>(emptyList()) }
                 var vocalIndex by remember { mutableIntStateOf(Settings.DEFAULT_VOCAL_INDEX) }
+                var queueTransitionTrigger by remember { mutableIntStateOf(0) }
+                var queueTransitionReady by remember { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()
                 val playableSongs = remember(songsState) {
                     (songsState as? SongsState.Success)
@@ -88,100 +95,44 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                NavHost(navController = navController, startDestination = "grid") {
-                    composable("grid") {
-                        SongGridScreen(
-                            state = songsState,
-                            baseUrl = baseUrl ?: "",
-                            onSongSelected = { song ->
-                                currentSong = song
-                                fillerActive = false
-                                activeFillerSong = null
-                                queue = emptyList()
-                                vocalIndex = defaultVocalIndex
-                                navController.navigate("player")
-                            },
-                            onSettingsClick = {
-                                navController.navigate("settings")
-                            },
-                        )
-                    }
+                Box(modifier = Modifier.fillMaxSize()) {
+                    NavHost(navController = navController, startDestination = "grid") {
+                        composable("grid") {
+                            SongGridScreen(
+                                state = songsState,
+                                baseUrl = baseUrl ?: "",
+                                onSongSelected = { song ->
+                                    currentSong = song
+                                    fillerActive = false
+                                    activeFillerSong = null
+                                    queue = emptyList()
+                                    vocalIndex = defaultVocalIndex
+                                    navController.navigate("player")
+                                },
+                                onSettingsClick = {
+                                    navController.navigate("settings")
+                                },
+                            )
+                        }
 
-                    composable("player") {
-                        val song = currentSong
-                        val client = api
-                        val filler = activeFillerSong
-                        when {
-                            fillerActive && filler != null && client != null -> {
-                                FillerPlayerScreen(
-                                    song = filler,
-                                    baseUrl = baseUrl ?: "",
-                                    songs = playableSongs,
-                                    randomizeSongs = fillerSongId == Settings.RANDOM_FILLER_SONG_ID,
-                                    vocalIndex = vocalIndex,
-                                    onPickSong = { picked ->
-                                        fillerActive = false
-                                        activeFillerSong = null
-                                        currentSong = picked
-                                        queue = emptyList()
-                                    },
-                                    onBack = {
-                                        fillerActive = false
-                                        activeFillerSong = null
-                                        currentSong = null
-                                        queue = emptyList()
-                                        navController.popBackStack()
-                                    },
-                                )
-                            }
-                            song != null && client != null -> {
-                                key(song.id) {
-                                    PlayerScreen(
-                                        song = song,
+                        composable("player") {
+                            val song = currentSong
+                            val client = api
+                            val filler = activeFillerSong
+                            when {
+                                fillerActive && filler != null && client != null -> {
+                                    FillerPlayerScreen(
+                                        song = filler,
                                         baseUrl = baseUrl ?: "",
-                                        api = client,
                                         songs = playableSongs,
-                                        queue = queue,
+                                        randomizeSongs = fillerSongId == Settings.RANDOM_FILLER_SONG_ID,
+                                        transitionConfig = transitionConfig,
                                         vocalIndex = vocalIndex,
-                                        onVocalIndexChange = { vocalIndex = it },
-                                        defaultLyricsMode = defaultLyricsMode,
-                                        nativeLyrics = defaultLyricsSource == 1,
-                                        onQueueSong = { queued ->
-                                            if (queued.id != song.id && queue.none { it.id == queued.id }) {
-                                                queue = queue + queued
-                                            }
-                                        },
-                                        onRemoveQueued = { index ->
-                                            queue = queue.filterIndexed { i, _ -> i != index }
-                                        },
-                                        onClearQueue = { queue = emptyList() },
-                                        onSongEnded = {
-                                            val next = queue.firstOrNull()
-                                            if (next != null) {
-                                                currentSong = next
-                                                queue = queue.drop(1)
-                                            } else {
-                                                val chosenFiller = if (fillerSongId == Settings.RANDOM_FILLER_SONG_ID) {
-                                                    val candidates = playableSongs
-                                                        .filter { it.id != song.id }
-                                                        .ifEmpty { playableSongs }
-                                                    candidates.randomOrNull()
-                                                } else {
-                                                    configuredFillerSong
-                                                }
-                                                if (chosenFiller != null) {
-                                                    activeFillerSong = chosenFiller
-                                                    fillerActive = true
-                                                    currentSong = null
-                                                    queue = emptyList()
-                                                } else {
-                                                    fillerActive = false
-                                                    activeFillerSong = null
-                                                    currentSong = null
-                                                    queue = emptyList()
-                                                    navController.popBackStack()
-                                                }
-                                            }
+                                        onPickSong = { picked ->
+                                            fillerActive = false
+                                            activeFillerSong = null
+                                            currentSong = picked
+                                            queue = emptyList()
                                         },
                                         onBack = {
                                             fillerActive = false
@@ -192,36 +143,107 @@ class MainActivity : ComponentActivity() {
                                         },
                                     )
                                 }
+                                song != null && client != null -> {
+                                    key(song.id) {
+                                        PlayerScreen(
+                                            song = song,
+                                            baseUrl = baseUrl ?: "",
+                                            api = client,
+                                            songs = playableSongs,
+                                            queue = queue,
+                                            vocalIndex = vocalIndex,
+                                            onVocalIndexChange = { vocalIndex = it },
+                                            defaultLyricsMode = defaultLyricsMode,
+                                            nativeLyrics = defaultLyricsSource == 1,
+                                            onQueueSong = { queued ->
+                                                if (queued.id != song.id && queue.none { it.id == queued.id }) {
+                                                    queue = queue + queued
+                                                }
+                                            },
+                                            onRemoveQueued = { index ->
+                                                queue = queue.filterIndexed { i, _ -> i != index }
+                                            },
+                                            onClearQueue = { queue = emptyList() },
+                                            onSongEnded = {
+                                                val next = queue.firstOrNull()
+                                                if (next != null) {
+                                                    queueTransitionReady = false
+                                                    queueTransitionTrigger += 1
+                                                    currentSong = next
+                                                    queue = queue.drop(1)
+                                                } else {
+                                                    val chosenFiller = if (fillerSongId == Settings.RANDOM_FILLER_SONG_ID) {
+                                                        val candidates = playableSongs
+                                                            .filter { it.id != song.id }
+                                                            .ifEmpty { playableSongs }
+                                                        candidates.randomOrNull()
+                                                    } else {
+                                                        configuredFillerSong
+                                                    }
+                                                    if (chosenFiller != null) {
+                                                        activeFillerSong = chosenFiller
+                                                        fillerActive = true
+                                                        currentSong = null
+                                                        queue = emptyList()
+                                                    } else {
+                                                        fillerActive = false
+                                                        activeFillerSong = null
+                                                        currentSong = null
+                                                        queue = emptyList()
+                                                        navController.popBackStack()
+                                                    }
+                                                }
+                                            },
+                                            onReady = {
+                                                queueTransitionReady = true
+                                            },
+                                            onBack = {
+                                                fillerActive = false
+                                                activeFillerSong = null
+                                                currentSong = null
+                                                queue = emptyList()
+                                                navController.popBackStack()
+                                            },
+                                        )
+                                    }
+                                }
                             }
+                        }
+
+                        composable("settings") {
+                            SettingsScreen(
+                                currentUrl = baseUrl ?: "",
+                                currentVocalIndex = defaultVocalIndex,
+                                currentLyricsMode = defaultLyricsMode,
+                                currentLyricsSource = defaultLyricsSource,
+                                playableSongs = playableSongs,
+                                currentFillerSongId = fillerSongId,
+                                onSaveUrl = { newUrl ->
+                                    scope.launch { settings.setBackendUrl(newUrl) }
+                                },
+                                onSaveVocalIndex = { index ->
+                                    scope.launch { settings.setDefaultVocalIndex(index) }
+                                },
+                                onSaveLyricsMode = { mode ->
+                                    scope.launch { settings.setDefaultLyricsMode(mode) }
+                                },
+                                onSaveLyricsSource = { index ->
+                                    scope.launch { settings.setDefaultLyricsSource(index) }
+                                },
+                                onSaveFillerSongId = { id ->
+                                    scope.launch { settings.setFillerSongId(id) }
+                                },
+                                onBack = { navController.popBackStack() },
+                            )
                         }
                     }
 
-                    composable("settings") {
-                        SettingsScreen(
-                            currentUrl = baseUrl ?: "",
-                            currentVocalIndex = defaultVocalIndex,
-                            currentLyricsMode = defaultLyricsMode,
-                            currentLyricsSource = defaultLyricsSource,
-                            playableSongs = playableSongs,
-                            currentFillerSongId = fillerSongId,
-                            onSaveUrl = { newUrl ->
-                                scope.launch { settings.setBackendUrl(newUrl) }
-                            },
-                            onSaveVocalIndex = { index ->
-                                scope.launch { settings.setDefaultVocalIndex(index) }
-                            },
-                            onSaveLyricsMode = { mode ->
-                                scope.launch { settings.setDefaultLyricsMode(mode) }
-                            },
-                            onSaveLyricsSource = { index ->
-                                scope.launch { settings.setDefaultLyricsSource(index) }
-                            },
-                            onSaveFillerSongId = { id ->
-                                scope.launch { settings.setFillerSongId(id) }
-                            },
-                            onBack = { navController.popBackStack() },
-                        )
-                    }
+                    TransitionOverlay(
+                        trigger = queueTransitionTrigger,
+                        ready = queueTransitionReady,
+                        config = transitionConfig,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 }
             }
         }

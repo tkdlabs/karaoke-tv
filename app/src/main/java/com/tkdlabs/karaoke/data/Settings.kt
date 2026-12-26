@@ -3,6 +3,7 @@ package com.tkdlabs.karaoke.data
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -19,6 +20,9 @@ class Settings(private val context: Context) {
     private val defaultLyricsModeKey = intPreferencesKey("default_lyrics_mode")
     private val lyricsSourceKey = intPreferencesKey("lyrics_source")
     private val fillerSongIdKey = stringPreferencesKey("filler_song_id")
+    private val transitionSparksKey = booleanPreferencesKey("hidden_transition_sparks")
+    private val transitionCrossfadeKey = booleanPreferencesKey("hidden_transition_crossfade")
+    private val transitionDurationMsKey = intPreferencesKey("hidden_transition_duration_ms")
 
     val backendUrl: Flow<String> = context.dataStore.data.map { prefs ->
         prefs[backendUrlKey] ?: DEFAULT_URL
@@ -38,6 +42,15 @@ class Settings(private val context: Context) {
 
     val fillerSongId: Flow<String?> = context.dataStore.data.map { prefs ->
         prefs[fillerSongIdKey]
+    }
+
+    val transitionConfig: Flow<TransitionConfig> = context.dataStore.data.map { prefs ->
+        TransitionConfig(
+            sparks = prefs[transitionSparksKey] ?: DEFAULT_TRANSITION_CONFIG.sparks,
+            crossfade = prefs[transitionCrossfadeKey] ?: DEFAULT_TRANSITION_CONFIG.crossfade,
+            durationMs = (prefs[transitionDurationMsKey] ?: DEFAULT_TRANSITION_CONFIG.durationMs)
+                .coerceIn(MIN_TRANSITION_DURATION_MS, MAX_TRANSITION_DURATION_MS),
+        )
     }
 
     suspend fun setBackendUrl(url: String) {
@@ -63,6 +76,23 @@ class Settings(private val context: Context) {
         }
     }
 
+    suspend fun setTransitionConfig(
+        sparks: Boolean? = null,
+        crossfade: Boolean? = null,
+        durationMs: Int? = null,
+    ) {
+        context.dataStore.edit { prefs ->
+            if (sparks != null) prefs[transitionSparksKey] = sparks
+            if (crossfade != null) prefs[transitionCrossfadeKey] = crossfade
+            if (durationMs != null) {
+                prefs[transitionDurationMsKey] = durationMs.coerceIn(
+                    MIN_TRANSITION_DURATION_MS,
+                    MAX_TRANSITION_DURATION_MS,
+                )
+            }
+        }
+    }
+
     companion object {
         const val DEFAULT_URL = ""
         const val DEFAULT_VOCAL_INDEX = 1 // Guide
@@ -70,6 +100,9 @@ class Settings(private val context: Context) {
         const val DEFAULT_LYRICS_SOURCE = 0 // Video overlay
         val DEFAULT_FILLER_SONG_ID: String? = null // Filler disabled
         const val RANDOM_FILLER_SONG_ID = "__random__"
+        const val MIN_TRANSITION_DURATION_MS = 400
+        const val MAX_TRANSITION_DURATION_MS = 3000
+        val DEFAULT_TRANSITION_CONFIG = TransitionConfig()
 
         // Lyrics modes: 0=Off, 1=Lyrics, 2=Romanized (video overlay variants)
         val LYRICS_MODES = listOf(
@@ -113,3 +146,9 @@ class Settings(private val context: Context) {
 
 data class LyricsMode(val index: Int, val label: String, val videoVariant: String)
 data class LyricsSource(val index: Int, val label: String)
+
+data class TransitionConfig(
+    val sparks: Boolean = true,
+    val crossfade: Boolean = true,
+    val durationMs: Int = 1100,
+)
