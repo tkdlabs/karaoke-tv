@@ -10,10 +10,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.tv.foundation.lazy.list.TvLazyRow
+import androidx.tv.foundation.lazy.list.items
 import androidx.tv.material3.*
 import com.tkdlabs.karaoke.data.KaraokeApi
 import com.tkdlabs.karaoke.data.Settings
+import com.tkdlabs.karaoke.data.Song
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -22,10 +26,13 @@ fun SettingsScreen(
     currentVocalIndex: Int,
     currentLyricsMode: Int,
     currentLyricsSource: Int,
+    playableSongs: List<Song>,
+    currentFillerSongId: String?,
     onSaveUrl: (String) -> Unit,
     onSaveVocalIndex: (Int) -> Unit,
     onSaveLyricsMode: (Int) -> Unit,
     onSaveLyricsSource: (Int) -> Unit,
+    onSaveFillerSongId: (String?) -> Unit,
     onBack: () -> Unit,
 ) {
     var backendUrl by remember(currentUrl) { mutableStateOf(currentUrl) }
@@ -170,8 +177,74 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
 
+        // Filler Song
+        Text(
+            text = "Filler Song",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = "Plays random 30-second clips when the queue is empty",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        val selectedFillerId = currentFillerSongId?.takeIf { id ->
+            playableSongs.any { it.id == id }
+        }
+        TvLazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "off") {
+                FillerOptionButton(
+                    label = "Off",
+                    selected = selectedFillerId == null,
+                    onClick = { onSaveFillerSongId(null) },
+                )
+            }
+            items(playableSongs, key = { it.id }) { song ->
+                FillerOptionButton(
+                    label = song.title,
+                    selected = selectedFillerId == song.id,
+                    onClick = { onSaveFillerSongId(song.id) },
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
         Button(onClick = { onBack() }) {
             Text("Back")
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun FillerOptionButton(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val modifier = Modifier.width(220.dp)
+    if (selected) {
+        Button(onClick = {}, modifier = modifier) {
+            Text(
+                text = "● $label",
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    } else {
+        WideButton(onClick = onClick, modifier = modifier) {
+            Text(
+                text = label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

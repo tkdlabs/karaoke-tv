@@ -41,6 +41,10 @@ fun PlayerSearchPanel(
     onClose: () -> Unit,
     searchFocusRequester: FocusRequester,
     modifier: Modifier = Modifier,
+    title: String = "Search & Queue",
+    pickLabel: String = "+ Queue",
+    emptyQueueText: String = "Select a song to queue it next",
+    showQueue: Boolean = true,
 ) {
     var query by remember { mutableStateOf("") }
     val results = remember(songs, query) { filterSongsByQuery(songs, query) }
@@ -73,7 +77,7 @@ fun PlayerSearchPanel(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "Search & Queue",
+                text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = Color.White,
             )
@@ -121,6 +125,7 @@ fun PlayerSearchPanel(
                         baseUrl = baseUrl,
                         isCurrent = isCurrent,
                         isQueued = isQueued,
+                        pickLabel = pickLabel,
                         onClick = {
                             if (!isCurrent && !isQueued) onQueueSong(song)
                         },
@@ -128,57 +133,59 @@ fun PlayerSearchPanel(
                 }
             }
         }
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = "Queue (${queue.size})",
-                style = MaterialTheme.typography.labelLarge,
-                color = Color.White.copy(alpha = 0.8f),
-                modifier = Modifier.weight(1f),
-            )
-            Button(
-                onClick = {
-                    runCatching { searchFocusRequester.requestFocus() }
-                    onClearQueue()
-                },
-                enabled = queue.isNotEmpty(),
-                modifier = Modifier.focusRequester(clearFocusRequester),
+        if (showQueue) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text("Clear")
+                Text(
+                    text = "Queue (${queue.size})",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White.copy(alpha = 0.8f),
+                    modifier = Modifier.weight(1f),
+                )
+                Button(
+                    onClick = {
+                        runCatching { searchFocusRequester.requestFocus() }
+                        onClearQueue()
+                    },
+                    enabled = queue.isNotEmpty(),
+                    modifier = Modifier.focusRequester(clearFocusRequester),
+                ) {
+                    Text("Clear")
+                }
             }
-        }
-        Spacer(modifier = Modifier.height(4.dp))
-        if (queue.isEmpty()) {
-            Text(
-                text = "Select a song to queue it next",
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.7f),
-                modifier = Modifier.padding(vertical = 8.dp),
-            )
-        } else {
-            TvLazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 220.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                itemsIndexed(queue, key = { _, song -> song.id }) { index, song ->
-                    QueueRow(
-                        position = index + 1,
-                        song = song,
-                        onRemove = {
-                            // Keep focus inside the panel after the focused row disappears.
-                            runCatching {
-                                if (queue.size > 1) clearFocusRequester.requestFocus()
-                                else searchFocusRequester.requestFocus()
-                            }
-                            onRemoveQueued(index)
-                        },
-                    )
+            Spacer(modifier = Modifier.height(4.dp))
+            if (queue.isEmpty()) {
+                Text(
+                    text = emptyQueueText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
+            } else {
+                TvLazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 220.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    itemsIndexed(queue, key = { _, song -> song.id }) { index, song ->
+                        QueueRow(
+                            position = index + 1,
+                            song = song,
+                            onRemove = {
+                                // Keep focus inside the panel after the focused row disappears.
+                                runCatching {
+                                    if (queue.size > 1) clearFocusRequester.requestFocus()
+                                    else searchFocusRequester.requestFocus()
+                                }
+                                onRemoveQueued(index)
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -192,6 +199,7 @@ private fun SearchResultCard(
     baseUrl: String,
     isCurrent: Boolean,
     isQueued: Boolean,
+    pickLabel: String,
     onClick: () -> Unit,
 ) {
     Card(
@@ -237,7 +245,7 @@ private fun SearchResultCard(
                 text = when {
                     isCurrent -> "Playing"
                     isQueued -> "Queued ✓"
-                    else -> "+ Queue"
+                    else -> pickLabel
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = when {

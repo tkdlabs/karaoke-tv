@@ -18,6 +18,7 @@ class Settings(private val context: Context) {
     private val defaultVocalIndexKey = intPreferencesKey("default_vocal_index")
     private val defaultLyricsModeKey = intPreferencesKey("default_lyrics_mode")
     private val lyricsSourceKey = intPreferencesKey("lyrics_source")
+    private val fillerSongIdKey = stringPreferencesKey("filler_song_id")
 
     val backendUrl: Flow<String> = context.dataStore.data.map { prefs ->
         prefs[backendUrlKey] ?: DEFAULT_URL
@@ -33,6 +34,10 @@ class Settings(private val context: Context) {
 
     val defaultLyricsSource: Flow<Int> = context.dataStore.data.map { prefs ->
         prefs[lyricsSourceKey] ?: DEFAULT_LYRICS_SOURCE
+    }
+
+    val fillerSongId: Flow<String?> = context.dataStore.data.map { prefs ->
+        prefs[fillerSongIdKey]
     }
 
     suspend fun setBackendUrl(url: String) {
@@ -51,11 +56,19 @@ class Settings(private val context: Context) {
         context.dataStore.edit { prefs -> prefs[lyricsSourceKey] = index }
     }
 
+    suspend fun setFillerSongId(songId: String?) {
+        context.dataStore.edit { prefs ->
+            if (songId == null) prefs.remove(fillerSongIdKey)
+            else prefs[fillerSongIdKey] = songId
+        }
+    }
+
     companion object {
         const val DEFAULT_URL = ""
         const val DEFAULT_VOCAL_INDEX = 1 // Guide
         const val DEFAULT_LYRICS_MODE = 1 // Lyrics (original language)
         const val DEFAULT_LYRICS_SOURCE = 0 // Video overlay
+        val DEFAULT_FILLER_SONG_ID: String? = null // Filler disabled
 
         // Lyrics modes: 0=Off, 1=Lyrics, 2=Romanized (video overlay variants)
         val LYRICS_MODES = listOf(

@@ -12,6 +12,8 @@ vocal-level control, and sing along with synced lyrics.
 - Search songs by title or artist, both in the library and during playback
 - Playback queue: search while singing, queue upcoming songs, remove or clear
   queued songs without interrupting the current song
+- Configurable filler song: when the queue is empty, plays random 30-second
+  fragments with audio crossfades and a prompt to pick the next song
 - Pitch shifting from -3 to +3 semitones
 - Vocal level switching: Off, Guide (25%), Full (100%)
 - Two lyrics modes:
@@ -70,6 +72,9 @@ For a USB-connected device, `adb reverse tcp:8001 tcp:8001` lets you use
 `http://127.0.0.1:8001`.
 
 Settings are stored with Android DataStore and can be changed at any time.
+**Filler Song** in Settings selects the song played in random 30-second
+fragments when the queue empties; choose **Off** to return to the library
+immediately instead.
 
 ## Remote controls
 
@@ -80,7 +85,8 @@ Settings are stored with Android DataStore and can be changed at any time.
 | OK (short press) / red / `L` | Cycle lyrics mode (video overlay mode only) |
 | Hold OK | Open or close the search & queue panel while playing |
 | Blue / Search / `S` / Onn YouTube button | Open or close the search & queue panel while playing |
-| Back | Close search panel, or leave player / screen |
+| Back | Close search panel, leave player / filler mode / screen |
+| OK / Search (filler mode) | Pick the next song while the filler is playing |
 
 Holding OK works on remotes without colored buttons, such as the Onn 4K Plus
 remote. On that remote the YouTube app button is also mapped to search; the
@@ -92,6 +98,11 @@ While playing, the search and queue panel slides in over the right third of the
 screen and playback continues uninterrupted. Select a search result to add it
 to the queue; select a queued song to remove it, or clear the whole queue. The
 next queued song starts automatically when the current song ends.
+
+If the queue is empty when a song ends and a filler song is configured, filler
+mode plays random 30-second fragments of the filler song, crossfading between
+different fragments. An overlay prompts you to pick the next song: press OK or
+Search to choose one (it starts immediately), or Back to return to the library.
 
 The on-screen HUD shows the current pitch, vocal level, lyrics mode, and queue
 size, then hides after a few seconds.
@@ -115,7 +126,7 @@ GET /api/songs/{id}/lyrics?romanize=<bool>
 - Playback queue stored in `MainActivity`, with a non-interrupting right-side
   search/queue panel in the player
 - Media3 ExoPlayer: one muted video player, two audio players for variant
-  preloading and switching
+  preloading and switching (also used for filler-fragment crossfades)
 - Retrofit + Moshi for the backend API
 - DataStore Preferences for settings
 - Coil for thumbnails

@@ -64,7 +64,7 @@ The app expects the karaoke backend on the configured base URL:
 | OK (short press) / red / `L` | Cycle lyrics mode (video overlay mode only) |
 | Hold OK | Open/close in-player search & queue panel |
 | Blue / Search / `S` / YouTube button | Open/close in-player search & queue panel |
-| Back | Close search panel, or leave player / screen |
+| Back | Close search panel, or leave player / filler mode / screen |
 
 ## Architecture
 
@@ -73,10 +73,14 @@ The app expects the karaoke backend on the configured base URL:
 - `ui/SongGridScreen.kt` — song library, search and first-run setup state
 - `ui/PlayerScreen.kt` — muted video player + two audio ExoPlayer instances for
   seamless variant switching, drift correction, native lyric overlay
+- `ui/FillerPlayerScreen.kt` — queue-empty filler mode: random 30-second
+  fragments of the configured filler song with audio crossfades and a
+  pick-next-song overlay/search
 - `ui/PlayerSearchPanel.kt` — right-side 1/3-width search and queue overlay
   shown during playback
 - `ui/SongSearch.kt` — song/artist search matching and shared search field
-- `ui/SettingsScreen.kt` — backend URL, default vocal level, lyrics defaults
+- `ui/SettingsScreen.kt` — backend URL, default vocal level, lyrics defaults,
+  filler song picker
 - `data/Settings.kt` — DataStore preferences and URL normalization
 - `data/KaraokeApi.kt` — Retrofit interface and stream URL helpers
 - `data/Song.kt` — API models

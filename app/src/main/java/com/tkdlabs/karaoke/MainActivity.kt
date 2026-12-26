@@ -10,6 +10,7 @@ import androidx.navigation.compose.rememberNavController
 import com.tkdlabs.karaoke.data.KaraokeApi
 import com.tkdlabs.karaoke.data.Settings
 import com.tkdlabs.karaoke.data.Song
+import com.tkdlabs.karaoke.ui.FillerPlayerScreen
 import com.tkdlabs.karaoke.ui.PlayerScreen
 import com.tkdlabs.karaoke.ui.SettingsScreen
 import com.tkdlabs.karaoke.ui.SongGridScreen
@@ -35,8 +36,10 @@ class MainActivity : ComponentActivity() {
                 val defaultVocalIndex by settings.defaultVocalIndex.collectAsState(initial = Settings.DEFAULT_VOCAL_INDEX)
                 val defaultLyricsMode by settings.defaultLyricsMode.collectAsState(initial = Settings.DEFAULT_LYRICS_MODE)
                 val defaultLyricsSource by settings.defaultLyricsSource.collectAsState(initial = Settings.DEFAULT_LYRICS_SOURCE)
+                val fillerSongId by settings.fillerSongId.collectAsState(initial = Settings.DEFAULT_FILLER_SONG_ID)
                 var songsState by remember { mutableStateOf<SongsState>(SongsState.Loading) }
                 var currentSong by remember { mutableStateOf<Song?>(null) }
+                var fillerActive by remember { mutableStateOf(false) }
                 var queue by remember { mutableStateOf<List<Song>>(emptyList()) }
                 var vocalIndex by remember { mutableIntStateOf(Settings.DEFAULT_VOCAL_INDEX) }
                 val scope = rememberCoroutineScope()
@@ -45,6 +48,9 @@ class MainActivity : ComponentActivity() {
                         ?.songs
                         ?.filter { it.isPlayable }
                         .orEmpty()
+                }
+                val fillerSong = remember(playableSongs, fillerSongId) {
+                    fillerSongId?.let { id -> playableSongs.firstOrNull { it.id == id } }
                 }
 
                 // Build the API client only when a backend URL has been configured.
@@ -86,6 +92,7 @@ class MainActivity : ComponentActivity() {
                             baseUrl = baseUrl ?: "",
                             onSongSelected = { song ->
                                 currentSong = song
+                                fillerActive = false
                                 queue = emptyList()
                                 vocalIndex = defaultVocalIndex
                                 navController.navigate("player")
@@ -99,44 +106,75 @@ class MainActivity : ComponentActivity() {
                     composable("player") {
                         val song = currentSong
                         val client = api
-                        if (song != null && client != null) {
-                            key(song.id) {
-                                PlayerScreen(
-                                    song = song,
+                        val filler = fillerSong
+                        when {
+                            fillerActive && filler != null && client != null -> {
+                                FillerPlayerScreen(
+                                    song = filler,
                                     baseUrl = baseUrl ?: "",
-                                    api = client,
                                     songs = playableSongs,
-                                    queue = queue,
                                     vocalIndex = vocalIndex,
-                                    onVocalIndexChange = { vocalIndex = it },
-                                    defaultLyricsMode = defaultLyricsMode,
-                                    nativeLyrics = defaultLyricsSource == 1,
-                                    onQueueSong = { queued ->
-                                        if (queued.id != song.id && queue.none { it.id == queued.id }) {
-                                            queue = queue + queued
-                                        }
-                                    },
-                                    onRemoveQueued = { index ->
-                                        queue = queue.filterIndexed { i, _ -> i != index }
-                                    },
-                                    onClearQueue = { queue = emptyList() },
-                                    onSongEnded = {
-                                        val next = queue.firstOrNull()
-                                        if (next != null) {
-                                            currentSong = next
-                                            queue = queue.drop(1)
-                                        } else {
-                                            currentSong = null
-                                            queue = emptyList()
-                                            navController.popBackStack()
-                                        }
+                                    onPickSong = { picked ->
+                                        fillerActive = false
+                                        currentSong = picked
+                                        queue = emptyList()
                                     },
                                     onBack = {
+                                        fillerActive = false
                                         currentSong = null
                                         queue = emptyList()
                                         navController.popBackStack()
                                     },
                                 )
+                            }
+                            song != null && client != null -> {
+                                key(song.id) {
+                                    PlayerScreen(
+                                        song = song,
+                                        baseUrl = baseUrl ?: "",
+                                        api = client,
+                                        songs = playableSongs,
+                                        queue = queue,
+                                        vocalIndex = vocalIndex,
+                                        onVocalIndexChange = { vocalIndex = it },
+                                        defaultLyricsMode = defaultLyricsMode,
+                                        nativeLyrics = defaultLyricsSource == 1,
+                                        onQueueSong = { queued ->
+                                            if (queued.id != song.id && queue.none { it.id == queued.id }) {
+                                                queue = queue + queued
+                                            }
+                                        },
+                                        onRemoveQueued = { index ->
+                                            queue = queue.filterIndexed { i, _ -> i != index }
+                                        },
+                                        onClearQueue = { queue = emptyList() },
+                                        onSongEnded = {
+                                            val next = queue.firstOrNull()
+                                            when {
+                                                next != null -> {
+                                                    currentSong = next
+                                                    queue = queue.drop(1)
+                                                }
+                                                filler != null -> {
+                                                    fillerActive = true
+                                                    currentSong = null
+                                                    queue = emptyList()
+                                                }
+                                                else -> {
+                                                    currentSong = null
+                                                    queue = emptyList()
+                                                    navController.popBackStack()
+                                                }
+                                            }
+                                        },
+                                        onBack = {
+                                            fillerActive = false
+                                            currentSong = null
+                                            queue = emptyList()
+                                            navController.popBackStack()
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
@@ -147,6 +185,8 @@ class MainActivity : ComponentActivity() {
                             currentVocalIndex = defaultVocalIndex,
                             currentLyricsMode = defaultLyricsMode,
                             currentLyricsSource = defaultLyricsSource,
+                            playableSongs = playableSongs,
+                            currentFillerSongId = fillerSongId,
                             onSaveUrl = { newUrl ->
                                 scope.launch { settings.setBackendUrl(newUrl) }
                             },
@@ -158,6 +198,9 @@ class MainActivity : ComponentActivity() {
                             },
                             onSaveLyricsSource = { index ->
                                 scope.launch { settings.setDefaultLyricsSource(index) }
+                            },
+                            onSaveFillerSongId = { id ->
+                                scope.launch { settings.setFillerSongId(id) }
                             },
                             onBack = { navController.popBackStack() },
                         )
