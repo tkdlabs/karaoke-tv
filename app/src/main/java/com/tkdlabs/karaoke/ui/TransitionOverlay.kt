@@ -449,6 +449,9 @@ fun TransitionOverlay(
 ) {
     val currentReady by rememberUpdatedState(ready)
     val currentConfig by rememberUpdatedState(config)
+    LaunchedEffect(Unit) {
+        TransitionChimes.prewarm()
+    }
     val scrimAlpha = remember { Animatable(0f) }
     val sparksProgress = remember { Animatable(0f) }
     var visible by remember { mutableStateOf(false) }
