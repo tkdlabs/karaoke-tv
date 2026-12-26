@@ -9,7 +9,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.tkdlabs.karaoke.data.TransitionConfig
 import kotlinx.coroutines.delay
@@ -19,7 +22,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 private const val MAX_READY_WAIT_MS = 10_000
-private const val SPARK_COUNT = 96
+private val PI_F = Math.PI.toFloat()
 
 private val SparkColors = listOf(
     Color(0xFFFFD700),
@@ -28,7 +31,13 @@ private val SparkColors = listOf(
     Color.White,
 )
 
-private data class SparkSpec(
+private enum class SparkleStyle {
+    GOLDEN_WAVE,
+    STAR_TWINKLE,
+    RADIAL_BURST,
+}
+
+private data class BurstSpark(
     val cosAngle: Float,
     val sinAngle: Float,
     val speed: Float,
@@ -38,17 +47,178 @@ private data class SparkSpec(
     val delay: Float,
     val lifetime: Float,
     val colorIndex: Int,
+    val isStar: Boolean,
 )
 
-private fun generateSparks(seed: Long): List<SparkSpec> {
+private data class GlitterParticle(
+    val x: Float,
+    val y: Float,
+    val driftX: Float,
+    val driftY: Float,
+    val radiusDp: Float,
+    val delay: Float,
+    val lifetime: Float,
+    val colorIndex: Int,
+    val twinklePhase: Float,
+    val soft: Boolean,
+)
+
+private data class GlitterStar(
+    val x: Float,
+    val y: Float,
+    val driftX: Float,
+    val driftY: Float,
+    val sizeDp: Float,
+    val delay: Float,
+    val lifetime: Float,
+    val colorIndex: Int,
+    val twinklePhase: Float,
+)
+
+private sealed interface SparkleScene {
+    data class Wave(
+        val particles: List<GlitterParticle>,
+        val stars: List<GlitterStar>,
+    ) : SparkleScene
+
+    data class Twinkle(
+        val particles: List<GlitterParticle>,
+        val stars: List<GlitterStar>,
+    ) : SparkleScene
+
+    data class Burst(
+        val sparks: List<BurstSpark>,
+    ) : SparkleScene
+}
+
+private fun sinF(value: Float): Float = sin(value.toDouble()).toFloat()
+private fun cosF(value: Float): Float = cos(value.toDouble()).toFloat()
+
+private fun cubicBezier(t: Float, p0: Float, p1: Float, p2: Float, p3: Float): Float {
+    val u = 1f - t
+    return u * u * u * p0 + 3f * u * u * t * p1 + 3f * u * t * t * p2 + t * t * t * p3
+}
+
+private fun wavePoint(along: Float, strand: Float): Offset {
+    val x = cubicBezier(along, -0.04f, 0.32f, 0.48f, 1.04f)
+    val baseY = cubicBezier(along, 0.84f, 1.04f, 0.06f, 0.18f)
+    val y = baseY + strand * 0.08f + sinF(along * 17f + strand * 5.2f) * 0.02f
+    return Offset(x, y)
+}
+
+private fun resolveStyle(config: TransitionConfig, trigger: Int): SparkleStyle =
+    when (config.sparkleVariant.lowercase()) {
+        "wave" -> SparkleStyle.GOLDEN_WAVE
+        "stars" -> SparkleStyle.STAR_TWINKLE
+        "burst" -> SparkleStyle.RADIAL_BURST
+        else -> {
+            val styles = SparkleStyle.entries
+            styles[((trigger - 1) % styles.size + styles.size) % styles.size]
+        }
+    }
+
+private fun generateSparkleScene(style: SparkleStyle, seed: Long): SparkleScene =
+    when (style) {
+        SparkleStyle.GOLDEN_WAVE -> generateWaveScene(seed)
+        SparkleStyle.STAR_TWINKLE -> generateTwinkleScene(seed)
+        SparkleStyle.RADIAL_BURST -> generateBurstScene(seed)
+    }
+
+private fun generateWaveScene(seed: Long): SparkleScene.Wave {
     val random = Random(seed)
-    return List(SPARK_COUNT) {
-        val angle = random.nextFloat() * 2f * Math.PI.toFloat()
+    val particles = List(240) {
+        val along = 0.02f + random.nextFloat() * 0.94f
+        val strand = (random.nextFloat() + random.nextFloat()) - 1f
+        val point = wavePoint(along, strand)
+        val delay = (along * 0.30f + random.nextFloat() * 0.10f).coerceAtMost(0.65f)
+        val lifetime = (0.42f + random.nextFloat() * 0.28f).coerceAtMost(0.96f - delay)
+        GlitterParticle(
+            x = point.x + (random.nextFloat() - 0.5f) * 0.05f,
+            y = point.y + (random.nextFloat() - 0.5f) * 0.05f,
+            driftX = (random.nextFloat() - 0.5f) * 0.02f,
+            driftY = -0.015f - random.nextFloat() * 0.04f,
+            radiusDp = if (random.nextFloat() < 0.12f) {
+                3f + random.nextFloat() * 2.5f
+            } else {
+                0.7f + random.nextFloat() * 1.8f
+            },
+            delay = delay,
+            lifetime = lifetime.coerceAtLeast(0.25f),
+            colorIndex = random.nextInt(SparkColors.size),
+            twinklePhase = random.nextFloat() * 6.28f,
+            soft = random.nextFloat() < 0.10f,
+        )
+    }
+    val stars = List(18) {
+        val along = 0.05f + random.nextFloat() * 0.90f
+        val strand = random.nextFloat() * 2f - 1f
+        val point = wavePoint(along, strand)
+        val delay = (along * 0.28f + random.nextFloat() * 0.10f).coerceAtMost(0.55f)
+        val lifetime = (0.38f + random.nextFloat() * 0.32f).coerceAtMost(0.96f - delay)
+        GlitterStar(
+            x = point.x + (random.nextFloat() - 0.5f) * 0.05f,
+            y = point.y + (random.nextFloat() - 0.5f) * 0.05f,
+            driftX = (random.nextFloat() - 0.5f) * 0.012f,
+            driftY = -0.015f - random.nextFloat() * 0.025f,
+            sizeDp = 6f + random.nextFloat() * 14f,
+            delay = delay,
+            lifetime = lifetime.coerceAtLeast(0.25f),
+            colorIndex = random.nextInt(SparkColors.size),
+            twinklePhase = random.nextFloat() * 6.28f,
+        )
+    }
+    return SparkleScene.Wave(particles, stars)
+}
+
+private fun generateTwinkleScene(seed: Long): SparkleScene.Twinkle {
+    val random = Random(seed)
+    val particles = List(170) {
+        val delay = random.nextFloat() * 0.35f
+        val lifetime = (0.45f + random.nextFloat() * 0.35f).coerceAtMost(0.98f - delay)
+        GlitterParticle(
+            x = random.nextFloat(),
+            y = random.nextFloat(),
+            driftX = (random.nextFloat() - 0.5f) * 0.03f,
+            driftY = -0.04f - random.nextFloat() * 0.08f,
+            radiusDp = if (random.nextFloat() < 0.08f) {
+                3f + random.nextFloat() * 3f
+            } else {
+                0.6f + random.nextFloat() * 1.7f
+            },
+            delay = delay,
+            lifetime = lifetime.coerceAtLeast(0.25f),
+            colorIndex = random.nextInt(SparkColors.size),
+            twinklePhase = random.nextFloat() * 6.28f,
+            soft = random.nextFloat() < 0.12f,
+        )
+    }
+    val stars = List(26) {
+        val delay = random.nextFloat() * 0.40f
+        val lifetime = (0.40f + random.nextFloat() * 0.35f).coerceAtMost(0.98f - delay)
+        GlitterStar(
+            x = 0.04f + random.nextFloat() * 0.92f,
+            y = 0.06f + random.nextFloat() * 0.88f,
+            driftX = (random.nextFloat() - 0.5f) * 0.02f,
+            driftY = -0.03f - random.nextFloat() * 0.05f,
+            sizeDp = 5f + random.nextFloat() * 15f,
+            delay = delay,
+            lifetime = lifetime.coerceAtLeast(0.25f),
+            colorIndex = random.nextInt(SparkColors.size),
+            twinklePhase = random.nextFloat() * 6.28f,
+        )
+    }
+    return SparkleScene.Twinkle(particles, stars)
+}
+
+private fun generateBurstScene(seed: Long): SparkleScene.Burst {
+    val random = Random(seed)
+    val sparks = List(96) {
+        val angle = random.nextFloat() * 2f * PI_F
         val delay = random.nextFloat() * 0.18f
         val lifetime = (0.55f + random.nextFloat() * 0.3f).coerceAtMost(1f - delay)
-        SparkSpec(
-            cosAngle = cos(angle.toDouble()).toFloat(),
-            sinAngle = sin(angle.toDouble()).toFloat(),
+        BurstSpark(
+            cosAngle = cosF(angle),
+            sinAngle = sinF(angle),
             speed = 0.35f + random.nextFloat() * 0.9f,
             gravity = 0.25f + random.nextFloat() * 0.35f,
             startOffset = random.nextFloat() * 0.04f,
@@ -56,12 +226,216 @@ private fun generateSparks(seed: Long): List<SparkSpec> {
             delay = delay,
             lifetime = lifetime,
             colorIndex = random.nextInt(SparkColors.size),
+            isStar = random.nextFloat() < 0.18f,
+        )
+    }
+    return SparkleScene.Burst(sparks)
+}
+
+private fun buildStarPath(cx: Float, cy: Float, radius: Float): Path = Path().apply {
+    moveTo(cx, cy - radius)
+    quadraticBezierTo(cx, cy, cx + radius, cy)
+    quadraticBezierTo(cx, cy, cx, cy + radius)
+    quadraticBezierTo(cx, cy, cx - radius, cy)
+    quadraticBezierTo(cx, cy, cx, cy - radius)
+    close()
+}
+
+private fun DrawScope.drawGlitterParticle(particle: GlitterParticle, progress: Float) {
+    val local = (progress - particle.delay) / particle.lifetime
+    if (local <= 0f || local >= 1f) return
+
+    val fade = sinF(PI_F * local)
+    val twinkle = 0.65f + 0.35f * sinF(local * 18f + particle.twinklePhase)
+    val alpha = (fade * twinkle).coerceIn(0f, 1f)
+    val x = (particle.x + particle.driftX * local) * size.width
+    val y = (particle.y + particle.driftY * local) * size.height
+    val radius = particle.radiusDp.dp.toPx() * (0.8f + 0.4f * twinkle)
+    val color = SparkColors[particle.colorIndex]
+
+    if (particle.soft) {
+        drawCircle(
+            color = color.copy(alpha = alpha * 0.22f),
+            radius = radius * 3f,
+            center = Offset(x, y),
+        )
+    } else {
+        drawCircle(
+            color = color.copy(alpha = alpha * 0.25f),
+            radius = radius * 2.6f,
+            center = Offset(x, y),
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = alpha * 0.85f),
+            radius = radius * 0.9f,
+            center = Offset(x, y),
         )
     }
 }
 
+private fun DrawScope.drawGlitterStar(star: GlitterStar, progress: Float) {
+    val local = (progress - star.delay) / star.lifetime
+    if (local <= 0f || local >= 1f) return
+
+    val fade = sinF(PI_F * local)
+    val twinkle = 0.7f + 0.3f * sinF(local * 16f + star.twinklePhase)
+    val alpha = (fade * twinkle).coerceIn(0f, 1f)
+    val x = (star.x + star.driftX * local) * size.width
+    val y = (star.y + star.driftY * local) * size.height
+    val radius = star.sizeDp.dp.toPx() * (0.6f + 0.4f * twinkle)
+    val color = SparkColors[star.colorIndex]
+
+    drawCircle(
+        color = color.copy(alpha = alpha * 0.15f),
+        radius = radius * 1.9f,
+        center = Offset(x, y),
+    )
+    drawCircle(
+        color = color.copy(alpha = alpha * 0.28f),
+        radius = radius * 0.85f,
+        center = Offset(x, y),
+    )
+    drawPath(
+        path = buildStarPath(x, y, radius),
+        color = color.copy(alpha = alpha),
+    )
+    drawPath(
+        path = buildStarPath(x, y, radius * 0.42f),
+        color = Color.White.copy(alpha = alpha * 0.85f),
+    )
+}
+
+private fun DrawScope.drawWaveRibbon(progress: Float, envelope: Float) {
+    val sweep = (progress / 0.62f).coerceIn(0f, 1f)
+    if (sweep <= 0f || envelope <= 0f) return
+
+    val field = minOf(size.width, size.height)
+    val strands = floatArrayOf(-0.65f, 0f, 0.65f)
+    val segments = 48
+    for (strand in strands) {
+        val path = Path()
+        val step = sweep / segments
+        for (i in 0..segments) {
+            val point = wavePoint(i * step, strand)
+            val x = point.x * size.width
+            val y = point.y * size.height
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawPath(
+            path = path,
+            color = Color(0xFFFFD700).copy(alpha = envelope * 0.045f),
+            style = Stroke(width = field * 0.15f, cap = StrokeCap.Round),
+        )
+        drawPath(
+            path = path,
+            color = Color(0xFFFFC44D).copy(alpha = envelope * 0.10f),
+            style = Stroke(width = field * 0.065f, cap = StrokeCap.Round),
+        )
+        drawPath(
+            path = path,
+            color = Color(0xFFFFF4C2).copy(alpha = envelope * 0.18f),
+            style = Stroke(width = field * 0.022f, cap = StrokeCap.Round),
+        )
+    }
+
+    val head = wavePoint(sweep, 0f)
+    val headX = head.x * size.width
+    val headY = head.y * size.height
+    drawCircle(
+        color = Color(0xFFFFE9A8).copy(alpha = envelope * 0.35f),
+        radius = field * 0.05f,
+        center = Offset(headX, headY),
+    )
+    drawCircle(
+        color = Color.White.copy(alpha = envelope * 0.7f),
+        radius = field * 0.012f,
+        center = Offset(headX, headY),
+    )
+}
+
+private fun DrawScope.drawWave(scene: SparkleScene.Wave, progress: Float) {
+    val envelope = sinF(PI_F * progress).coerceIn(0f, 1f)
+    drawWaveRibbon(progress, envelope)
+    for (particle in scene.particles) {
+        drawGlitterParticle(particle, progress)
+    }
+    for (star in scene.stars) {
+        drawGlitterStar(star, progress)
+    }
+}
+
+private fun DrawScope.drawTwinkle(scene: SparkleScene.Twinkle, progress: Float) {
+    for (particle in scene.particles) {
+        drawGlitterParticle(particle, progress)
+    }
+    for (star in scene.stars) {
+        drawGlitterStar(star, progress)
+    }
+}
+
+private fun DrawScope.drawBurst(scene: SparkleScene.Burst, progress: Float) {
+    val centerX = size.width * 0.5f
+    val centerY = size.height * 0.48f
+    val field = minOf(size.width, size.height)
+
+    for (spark in scene.sparks) {
+        val local = (progress - spark.delay) / spark.lifetime
+        if (local <= 0f || local >= 1f) continue
+
+        val t = local
+        val distance = field * (spark.startOffset + spark.speed * t)
+        val gravity = spark.gravity * field * 0.35f * t * t
+        val x = centerX + spark.cosAngle * distance
+        val y = centerY + spark.sinAngle * distance + gravity
+        val fade = sinF(PI_F * t)
+        val radius = spark.radiusDp.dp.toPx() * (1f - 0.35f * t)
+        val color = SparkColors[spark.colorIndex]
+
+        if (spark.isStar) {
+            val starRadius = radius * 2.8f
+            drawCircle(
+                color = color.copy(alpha = fade * 0.18f),
+                radius = starRadius * 1.8f,
+                center = Offset(x, y),
+            )
+            drawPath(
+                path = buildStarPath(x, y, starRadius),
+                color = color.copy(alpha = fade * 0.95f),
+            )
+            drawPath(
+                path = buildStarPath(x, y, starRadius * 0.45f),
+                color = Color.White.copy(alpha = fade * 0.85f),
+            )
+        } else {
+            val streakT = (t - 0.06f).coerceAtLeast(0f)
+            val streakDistance = field * (spark.startOffset + spark.speed * streakT)
+            val streakGravity = spark.gravity * field * 0.35f * streakT * streakT
+            val prevX = centerX + spark.cosAngle * streakDistance
+            val prevY = centerY + spark.sinAngle * streakDistance + streakGravity
+
+            drawLine(
+                color = color.copy(alpha = fade * 0.55f),
+                start = Offset(prevX, prevY),
+                end = Offset(x, y),
+                strokeWidth = radius * 1.6f,
+                cap = StrokeCap.Round,
+            )
+            drawCircle(
+                color = color.copy(alpha = fade * 0.22f),
+                radius = radius * 3.2f,
+                center = Offset(x, y),
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = fade * 0.9f),
+                radius = radius * 0.85f,
+                center = Offset(x, y),
+            )
+        }
+    }
+}
+
 /**
- * Full-screen sparks + fade transition. Trigger increments start a new transition.
+ * Full-screen sparkle + fade transition. Trigger increments start a new transition.
  * When [ready] is false, the dark fade stays up until the next content signals ready
  * (or the safety timeout elapses) before fading back in.
  */
@@ -77,19 +451,24 @@ fun TransitionOverlay(
     val scrimAlpha = remember { Animatable(0f) }
     val sparksProgress = remember { Animatable(0f) }
     var visible by remember { mutableStateOf(false) }
-    var seed by remember { mutableLongStateOf(0L) }
-    val sparks = remember(seed) { if (seed == 0L) emptyList() else generateSparks(seed) }
+    var activeScene by remember { mutableStateOf<SparkleScene?>(null) }
 
     LaunchedEffect(trigger) {
         val cfg = currentConfig
         if (trigger <= 0 || (!cfg.sparks && !cfg.crossfade)) {
             visible = false
+            activeScene = null
             scrimAlpha.snapTo(0f)
             sparksProgress.snapTo(0f)
             return@LaunchedEffect
         }
 
-        seed = System.nanoTime()
+        val seed = System.nanoTime()
+        activeScene = if (cfg.sparks) {
+            generateSparkleScene(resolveStyle(cfg, trigger), seed)
+        } else {
+            null
+        }
         scrimAlpha.snapTo(0f)
         sparksProgress.snapTo(0f)
         visible = true
@@ -128,10 +507,12 @@ fun TransitionOverlay(
 
         sparksJob?.join()
         visible = false
+        activeScene = null
         scrimAlpha.snapTo(0f)
         sparksProgress.snapTo(0f)
     }
 
+    val scene = activeScene
     if (visible) {
         Canvas(modifier = modifier.fillMaxSize()) {
             if (config.crossfade && scrimAlpha.value > 0f) {
@@ -139,48 +520,13 @@ fun TransitionOverlay(
                     color = Color.Black.copy(alpha = scrimAlpha.value.coerceIn(0f, 1f)),
                 )
             }
-            if (config.sparks) {
+            if (config.sparks && scene != null) {
                 val progress = sparksProgress.value
                 if (progress > 0f && progress < 1f) {
-                    val centerX = size.width * 0.5f
-                    val centerY = size.height * 0.48f
-                    val field = minOf(size.width, size.height)
-                    for (spark in sparks) {
-                        val local = (progress - spark.delay) / spark.lifetime
-                        if (local <= 0f || local >= 1f) continue
-
-                        val t = local
-                        val distance = field * (spark.startOffset + spark.speed * t)
-                        val gravity = spark.gravity * field * 0.35f * t * t
-                        val x = centerX + spark.cosAngle * distance
-                        val y = centerY + spark.sinAngle * distance + gravity
-                        val fade = sin(Math.PI * t).toFloat()
-                        val radius = spark.radiusDp.dp.toPx() * (1f - 0.35f * t)
-                        val color = SparkColors[spark.colorIndex]
-
-                        val streakT = (t - 0.06f).coerceAtLeast(0f)
-                        val streakDistance = field * (spark.startOffset + spark.speed * streakT)
-                        val streakGravity = spark.gravity * field * 0.35f * streakT * streakT
-                        val prevX = centerX + spark.cosAngle * streakDistance
-                        val prevY = centerY + spark.sinAngle * streakDistance + streakGravity
-
-                        drawLine(
-                            color = color.copy(alpha = fade * 0.55f),
-                            start = Offset(prevX, prevY),
-                            end = Offset(x, y),
-                            strokeWidth = radius * 1.6f,
-                            cap = StrokeCap.Round,
-                        )
-                        drawCircle(
-                            color = color.copy(alpha = fade * 0.22f),
-                            radius = radius * 3.2f,
-                            center = Offset(x, y),
-                        )
-                        drawCircle(
-                            color = Color.White.copy(alpha = fade * 0.9f),
-                            radius = radius * 0.85f,
-                            center = Offset(x, y),
-                        )
+                    when (scene) {
+                        is SparkleScene.Wave -> drawWave(scene, progress)
+                        is SparkleScene.Twinkle -> drawTwinkle(scene, progress)
+                        is SparkleScene.Burst -> drawBurst(scene, progress)
                     }
                 }
             }

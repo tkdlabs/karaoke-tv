@@ -23,6 +23,7 @@ class Settings(private val context: Context) {
     private val transitionSparksKey = booleanPreferencesKey("hidden_transition_sparks")
     private val transitionCrossfadeKey = booleanPreferencesKey("hidden_transition_crossfade")
     private val transitionDurationMsKey = intPreferencesKey("hidden_transition_duration_ms")
+    private val transitionSparkleVariantKey = stringPreferencesKey("hidden_transition_sparkle_variant")
 
     val backendUrl: Flow<String> = context.dataStore.data.map { prefs ->
         prefs[backendUrlKey] ?: DEFAULT_URL
@@ -50,6 +51,10 @@ class Settings(private val context: Context) {
             crossfade = prefs[transitionCrossfadeKey] ?: DEFAULT_TRANSITION_CONFIG.crossfade,
             durationMs = (prefs[transitionDurationMsKey] ?: DEFAULT_TRANSITION_CONFIG.durationMs)
                 .coerceIn(MIN_TRANSITION_DURATION_MS, MAX_TRANSITION_DURATION_MS),
+            sparkleVariant = prefs[transitionSparkleVariantKey]
+                ?.lowercase()
+                ?.takeIf { it in SPARKLE_VARIANTS }
+                ?: DEFAULT_TRANSITION_CONFIG.sparkleVariant,
         )
     }
 
@@ -80,6 +85,7 @@ class Settings(private val context: Context) {
         sparks: Boolean? = null,
         crossfade: Boolean? = null,
         durationMs: Int? = null,
+        sparkleVariant: String? = null,
     ) {
         context.dataStore.edit { prefs ->
             if (sparks != null) prefs[transitionSparksKey] = sparks
@@ -89,6 +95,12 @@ class Settings(private val context: Context) {
                     MIN_TRANSITION_DURATION_MS,
                     MAX_TRANSITION_DURATION_MS,
                 )
+            }
+            if (sparkleVariant != null) {
+                val normalized = sparkleVariant.lowercase()
+                if (normalized in SPARKLE_VARIANTS) {
+                    prefs[transitionSparkleVariantKey] = normalized
+                }
             }
         }
     }
@@ -102,6 +114,7 @@ class Settings(private val context: Context) {
         const val RANDOM_FILLER_SONG_ID = "__random__"
         const val MIN_TRANSITION_DURATION_MS = 400
         const val MAX_TRANSITION_DURATION_MS = 3000
+        val SPARKLE_VARIANTS = listOf("alternate", "wave", "stars", "burst")
         val DEFAULT_TRANSITION_CONFIG = TransitionConfig()
 
         // Lyrics modes: 0=Off, 1=Lyrics, 2=Romanized (video overlay variants)
@@ -151,4 +164,5 @@ data class TransitionConfig(
     val sparks: Boolean = true,
     val crossfade: Boolean = true,
     val durationMs: Int = 1100,
+    val sparkleVariant: String = "alternate",
 )
