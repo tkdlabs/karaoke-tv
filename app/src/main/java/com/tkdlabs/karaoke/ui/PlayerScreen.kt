@@ -61,6 +61,7 @@ fun PlayerScreen(
     onQueueSong: (Song) -> Unit,
     onRemoveQueued: (Int) -> Unit,
     onClearQueue: () -> Unit,
+    onSkipToNext: () -> Unit = {},
     onSongEnded: () -> Unit,
     onReady: () -> Unit = {},
     onBack: () -> Unit,
@@ -464,6 +465,12 @@ fun PlayerScreen(
                             }
                             true
                         }
+                        KeyEvent.KEYCODE_MEDIA_NEXT,
+                        KeyEvent.KEYCODE_BUTTON_R1,
+                        KeyEvent.KEYCODE_N -> {
+                            if (queue.isNotEmpty()) onSkipToNext()
+                            true
+                        }
                         KeyEvent.KEYCODE_PROG_BLUE,
                         KeyEvent.KEYCODE_SEARCH,
                         KeyEvent.KEYCODE_GUIDE,
@@ -573,6 +580,9 @@ fun PlayerScreen(
                 if (!nativeLyrics && song.hasOverlay) {
                     Text("OK Lyrics", color = Color.White, style = MaterialTheme.typography.bodySmall)
                 }
+                if (queue.isNotEmpty()) {
+                    Text("N Skip", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                }
                 Text("Hold OK Search", color = Color.White, style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -587,6 +597,7 @@ fun PlayerScreen(
                 onQueueSong = onQueueSong,
                 onRemoveQueued = onRemoveQueued,
                 onClearQueue = onClearQueue,
+                onSkipNext = onSkipToNext,
                 onClose = {
                     searchOpen = false
                     keyboardController?.hide()

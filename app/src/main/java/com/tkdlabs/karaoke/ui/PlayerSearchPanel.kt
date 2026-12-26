@@ -38,6 +38,7 @@ fun PlayerSearchPanel(
     onQueueSong: (Song) -> Unit,
     onRemoveQueued: (Int) -> Unit,
     onClearQueue: () -> Unit,
+    onSkipNext: (() -> Unit)? = null,
     onClose: () -> Unit,
     searchFocusRequester: FocusRequester,
     modifier: Modifier = Modifier,
@@ -138,7 +139,7 @@ fun PlayerSearchPanel(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
                     text = "Queue (${queue.size})",
@@ -146,6 +147,17 @@ fun PlayerSearchPanel(
                     color = Color.White.copy(alpha = 0.8f),
                     modifier = Modifier.weight(1f),
                 )
+                onSkipNext?.let { skip ->
+                    Button(
+                        onClick = {
+                            runCatching { searchFocusRequester.requestFocus() }
+                            skip()
+                        },
+                        enabled = queue.isNotEmpty(),
+                    ) {
+                        Text("Skip")
+                    }
+                }
                 Button(
                     onClick = {
                         runCatching { searchFocusRequester.requestFocus() }

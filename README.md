@@ -89,6 +89,7 @@ immediately instead.
 | OK (short press) / red / `L` | Cycle lyrics mode (video overlay mode only) |
 | Hold OK | Open or close the search & queue panel while playing |
 | Blue / Search / `S` / Onn YouTube button | Open or close the search & queue panel while playing |
+| Media Next / right shoulder / `N` | Skip to the next queued song (queue panel also has a Skip button) |
 | Back | Close search panel, leave player / filler mode / screen |
 | OK / Search (filler mode) | Pick the next song while the filler is playing |
 

@@ -164,6 +164,15 @@ class MainActivity : ComponentActivity() {
                                                 queue = queue.filterIndexed { i, _ -> i != index }
                                             },
                                             onClearQueue = { queue = emptyList() },
+                                            onSkipToNext = {
+                                                val next = queue.firstOrNull()
+                                                if (next != null) {
+                                                    queueTransitionReady = false
+                                                    queueTransitionTrigger += 1
+                                                    currentSong = next
+                                                    queue = queue.drop(1)
+                                                }
+                                            },
                                             onSongEnded = {
                                                 val next = queue.firstOrNull()
                                                 if (next != null) {

@@ -64,6 +64,7 @@ The app expects the karaoke backend on the configured base URL:
 | OK (short press) / red / `L` | Cycle lyrics mode (video overlay mode only) |
 | Hold OK | Open/close in-player search & queue panel |
 | Blue / Search / `S` / YouTube button | Open/close in-player search & queue panel |
+| Media Next / right shoulder / `N` | Skip to the next queued song |
 | Back | Close search panel, or leave player / filler mode / screen |
 
 ## Architecture
