@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
                 val defaultLyricsMode by settings.defaultLyricsMode.collectAsState(initial = Settings.DEFAULT_LYRICS_MODE)
                 val defaultLyricsSource by settings.defaultLyricsSource.collectAsState(initial = Settings.DEFAULT_LYRICS_SOURCE)
                 val showGeneratedIntro by settings.showGeneratedIntro.collectAsState(initial = Settings.DEFAULT_SHOW_GENERATED_INTRO)
+                val startCountdownSeconds by settings.startCountdownSeconds.collectAsState(initial = Settings.DEFAULT_START_COUNTDOWN_SECONDS)
                 val fillerSongId by settings.fillerSongId.collectAsState(initial = Settings.DEFAULT_FILLER_SONG_ID)
                 val transitionConfig by settings.transitionConfig.collectAsState(initial = Settings.DEFAULT_TRANSITION_CONFIG)
                 var songsState by remember { mutableStateOf<SongsState>(SongsState.Loading) }
@@ -52,6 +53,8 @@ class MainActivity : ComponentActivity() {
                 var vocalIndex by remember { mutableIntStateOf(Settings.DEFAULT_VOCAL_INDEX) }
                 var transitionTrigger by remember { mutableIntStateOf(0) }
                 var transitionReady by remember { mutableStateOf(false) }
+                var transitionCancelled by remember { mutableStateOf(false) }
+                var playbackStartAllowed by remember { mutableStateOf(true) }
                 var songsRetryKey by remember { mutableIntStateOf(0) }
                 val scope = rememberCoroutineScope()
                 val playableSongs = remember(songsState) {
@@ -104,6 +107,8 @@ class MainActivity : ComponentActivity() {
                     activeFillerSong = null
                     queue = emptyList()
                     vocalIndex = defaultVocalIndex
+                    transitionCancelled = false
+                    playbackStartAllowed = false
                     transitionReady = false
                     transitionTrigger += 1
                     navController.navigate("player")
@@ -162,6 +167,8 @@ class MainActivity : ComponentActivity() {
                                             activeFillerSong = null
                                             currentSong = picked
                                             queue = emptyList()
+                                            transitionCancelled = false
+                                            playbackStartAllowed = false
                                             transitionReady = false
                                             transitionTrigger += 1
                                         },
@@ -170,6 +177,7 @@ class MainActivity : ComponentActivity() {
                                             activeFillerSong = null
                                             currentSong = null
                                             queue = emptyList()
+                                            transitionCancelled = true
                                             transitionReady = true
                                             navController.popBackStack()
                                         },
@@ -188,6 +196,7 @@ class MainActivity : ComponentActivity() {
                                             defaultLyricsMode = defaultLyricsMode,
                                             nativeLyrics = defaultLyricsSource == 1,
                                             showGeneratedIntro = showGeneratedIntro,
+                                            startAllowed = playbackStartAllowed,
                                             onQueueSong = { queued ->
                                                 if (queued.id != song.id && queue.none { it.id == queued.id }) {
                                                     queue = queue + queued
@@ -200,6 +209,8 @@ class MainActivity : ComponentActivity() {
                                             onSkipToNext = {
                                                 val next = queue.firstOrNull()
                                                 if (next != null) {
+                                                    transitionCancelled = false
+                                                    playbackStartAllowed = false
                                                     transitionReady = false
                                                     transitionTrigger += 1
                                                     currentSong = next
@@ -209,6 +220,8 @@ class MainActivity : ComponentActivity() {
                                             onSongEnded = {
                                                 val next = queue.firstOrNull()
                                                 if (next != null) {
+                                                    transitionCancelled = false
+                                                    playbackStartAllowed = false
                                                     transitionReady = false
                                                     transitionTrigger += 1
                                                     currentSong = next
@@ -246,6 +259,7 @@ class MainActivity : ComponentActivity() {
                                                 activeFillerSong = null
                                                 currentSong = null
                                                 queue = emptyList()
+                                                transitionCancelled = true
                                                 transitionReady = true
                                                 navController.popBackStack()
                                             },
@@ -264,6 +278,7 @@ class MainActivity : ComponentActivity() {
                                 playableSongs = playableSongs,
                                 currentFillerSongId = fillerSongId,
                                 currentShowGeneratedIntro = showGeneratedIntro,
+                                currentStartCountdownSeconds = startCountdownSeconds,
                                 onSaveUrl = { newUrl ->
                                     scope.launch { settings.setBackendUrl(newUrl) }
                                 },
@@ -282,6 +297,9 @@ class MainActivity : ComponentActivity() {
                                 onSaveShowGeneratedIntro = { enabled ->
                                     scope.launch { settings.setShowGeneratedIntro(enabled) }
                                 },
+                                onSaveStartCountdownSeconds = { seconds ->
+                                    scope.launch { settings.setStartCountdownSeconds(seconds) }
+                                },
                                 onBack = { navController.popBackStack() },
                             )
                         }
@@ -291,6 +309,9 @@ class MainActivity : ComponentActivity() {
                         trigger = transitionTrigger,
                         ready = transitionReady,
                         config = transitionConfig,
+                        countdownSeconds = startCountdownSeconds,
+                        cancelled = transitionCancelled,
+                        onCountdownFinished = { playbackStartAllowed = true },
                         modifier = Modifier.fillMaxSize(),
                     )
                 }

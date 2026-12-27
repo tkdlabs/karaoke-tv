@@ -20,6 +20,7 @@ class Settings(private val context: Context) {
     private val defaultLyricsModeKey = intPreferencesKey("default_lyrics_mode")
     private val lyricsSourceKey = intPreferencesKey("lyrics_source")
     private val showGeneratedIntroKey = booleanPreferencesKey("show_generated_intro")
+    private val startCountdownSecondsKey = intPreferencesKey("start_countdown_seconds")
     private val fillerSongIdKey = stringPreferencesKey("filler_song_id")
     private val transitionSparksKey = booleanPreferencesKey("hidden_transition_sparks")
     private val transitionCrossfadeKey = booleanPreferencesKey("hidden_transition_crossfade")
@@ -45,6 +46,12 @@ class Settings(private val context: Context) {
 
     val showGeneratedIntro: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[showGeneratedIntroKey] ?: DEFAULT_SHOW_GENERATED_INTRO
+    }
+
+    val startCountdownSeconds: Flow<Int> = context.dataStore.data.map { prefs ->
+        prefs[startCountdownSecondsKey]
+            ?.takeIf { it in COUNTDOWN_OPTIONS }
+            ?: DEFAULT_START_COUNTDOWN_SECONDS
     }
 
     val fillerSongId: Flow<String?> = context.dataStore.data.map { prefs ->
@@ -83,6 +90,12 @@ class Settings(private val context: Context) {
 
     suspend fun setShowGeneratedIntro(enabled: Boolean) {
         context.dataStore.edit { prefs -> prefs[showGeneratedIntroKey] = enabled }
+    }
+
+    suspend fun setStartCountdownSeconds(seconds: Int) {
+        if (seconds in COUNTDOWN_OPTIONS) {
+            context.dataStore.edit { prefs -> prefs[startCountdownSecondsKey] = seconds }
+        }
     }
 
     suspend fun setFillerSongId(songId: String?) {
@@ -124,6 +137,8 @@ class Settings(private val context: Context) {
         const val DEFAULT_LYRICS_MODE = 1 // Lyrics (original language)
         const val DEFAULT_LYRICS_SOURCE = 0 // Video overlay
         const val DEFAULT_SHOW_GENERATED_INTRO = true
+        const val DEFAULT_START_COUNTDOWN_SECONDS = 3
+        val COUNTDOWN_OPTIONS = listOf(3, 5, 10)
         val DEFAULT_FILLER_SONG_ID: String? = null // Filler disabled
         const val RANDOM_FILLER_SONG_ID = "__random__"
         const val MIN_TRANSITION_DURATION_MS = 400

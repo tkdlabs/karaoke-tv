@@ -64,6 +64,7 @@ fun PlayerScreen(
     defaultLyricsMode: Int,
     nativeLyrics: Boolean,
     showGeneratedIntro: Boolean,
+    startAllowed: Boolean = true,
     onQueueSong: (Song) -> Unit,
     onRemoveQueued: (Int) -> Unit,
     onClearQueue: () -> Unit,
@@ -78,6 +79,7 @@ fun PlayerScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
     val currentOnSongEnded = rememberUpdatedState(onSongEnded)
     val currentOnReady = rememberUpdatedState(onReady)
+    val currentStartAllowed by rememberUpdatedState(startAllowed)
 
     var pitch by remember { mutableIntStateOf(0) }
     var lyricsModeIndex by remember {
@@ -173,6 +175,10 @@ fun PlayerScreen(
             "video_buffered_ms" to videoPlayer.totalBufferedDuration,
             "audio_buffered_ms" to audioPlayer.totalBufferedDuration,
         )
+
+        while (!currentStartAllowed) {
+            delay(50)
+        }
 
         videoPlayer.play()
         audioPlayer.play()

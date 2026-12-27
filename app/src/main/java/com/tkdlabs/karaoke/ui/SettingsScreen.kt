@@ -39,12 +39,14 @@ fun SettingsScreen(
     playableSongs: List<Song>,
     currentFillerSongId: String?,
     currentShowGeneratedIntro: Boolean,
+    currentStartCountdownSeconds: Int,
     onSaveUrl: (String) -> Unit,
     onSaveVocalIndex: (Int) -> Unit,
     onSaveLyricsMode: (Int) -> Unit,
     onSaveLyricsSource: (Int) -> Unit,
     onSaveFillerSongId: (String?) -> Unit,
     onSaveShowGeneratedIntro: (Boolean) -> Unit,
+    onSaveStartCountdownSeconds: (Int) -> Unit,
     onBack: () -> Unit,
 ) {
     var editingUrl by remember { mutableStateOf(false) }
@@ -219,6 +221,22 @@ fun SettingsScreen(
                                     label = source.label,
                                     selected = source.index == currentLyricsSource,
                                     onClick = { onSaveLyricsSource(source.index) },
+                                )
+                            }
+                        }
+                    }
+
+                    SettingsCard {
+                        SectionHeader(
+                            title = "Start Countdown",
+                            description = "Count down before each song starts",
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Settings.COUNTDOWN_OPTIONS.forEach { seconds ->
+                                ChoiceButton(
+                                    label = "${seconds}s",
+                                    selected = seconds == currentStartCountdownSeconds,
+                                    onClick = { onSaveStartCountdownSeconds(seconds) },
                                 )
                             }
                         }

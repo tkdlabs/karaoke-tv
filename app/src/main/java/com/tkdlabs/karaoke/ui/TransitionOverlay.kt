@@ -4,16 +4,24 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Text
 import com.tkdlabs.karaoke.data.TransitionConfig
 import com.tkdlabs.karaoke.util.TransitionChimes
 import kotlinx.coroutines.delay
@@ -439,6 +447,11 @@ private fun DrawScope.drawBurst(scene: SparkleScene.Burst, progress: Float) {
  * Full-screen sparkle + fade transition. Trigger increments start a new transition.
  * When [ready] is false, the dark fade stays up until the next content signals ready
  * (or the safety timeout elapses) before fading back in.
+ *
+ * When [countdownSeconds] is greater than zero, a numeric countdown is shown after
+ * the sparkle completes. [onCountdownFinished] fires when the countdown ends so the
+ * caller can start playback, and [cancelled] lets callers abort a running countdown
+ * (for example when backing out of the player).
  */
 @Composable
 fun TransitionOverlay(
@@ -446,9 +459,14 @@ fun TransitionOverlay(
     config: TransitionConfig,
     modifier: Modifier = Modifier,
     ready: Boolean = true,
+    countdownSeconds: Int = 0,
+    cancelled: Boolean = false,
+    onCountdownFinished: () -> Unit = {},
 ) {
     val currentReady by rememberUpdatedState(ready)
     val currentConfig by rememberUpdatedState(config)
+    val currentCountdownSeconds by rememberUpdatedState(countdownSeconds.coerceAtLeast(0))
+    val currentOnCountdownFinished by rememberUpdatedState(onCountdownFinished)
     LaunchedEffect(Unit) {
         TransitionChimes.prewarm()
     }
@@ -456,14 +474,26 @@ fun TransitionOverlay(
     val sparksProgress = remember { Animatable(0f) }
     var visible by remember { mutableStateOf(false) }
     var activeScene by remember { mutableStateOf<SparkleScene?>(null) }
+    var countdownNumber by remember { mutableStateOf<Int?>(null) }
 
-    LaunchedEffect(trigger) {
+    LaunchedEffect(trigger, cancelled) {
         val cfg = currentConfig
-        if (trigger <= 0 || (!cfg.sparks && !cfg.crossfade)) {
+        val countdown = currentCountdownSeconds
+        if (cancelled || trigger <= 0) {
             visible = false
             activeScene = null
+            countdownNumber = null
             scrimAlpha.snapTo(0f)
             sparksProgress.snapTo(0f)
+            return@LaunchedEffect
+        }
+        if (!cfg.sparks && !cfg.crossfade && countdown <= 0) {
+            visible = false
+            activeScene = null
+            countdownNumber = null
+            scrimAlpha.snapTo(0f)
+            sparksProgress.snapTo(0f)
+            currentOnCountdownFinished()
             return@LaunchedEffect
         }
 
@@ -478,11 +508,13 @@ fun TransitionOverlay(
         }
         scrimAlpha.snapTo(0f)
         sparksProgress.snapTo(0f)
+        countdownNumber = null
         visible = true
 
         val fadeInMs = (cfg.durationMs * 0.28f).toInt().coerceAtLeast(80)
         val holdMs = (cfg.durationMs * 0.14f).toInt().coerceAtLeast(40)
         val fadeOutMs = (cfg.durationMs * 0.45f).toInt().coerceAtLeast(120)
+        val hasScrim = cfg.crossfade || countdown > 0
 
         val sparksJob = if (cfg.sparks) {
             launch {
@@ -495,11 +527,23 @@ fun TransitionOverlay(
             null
         }
 
-        if (cfg.crossfade) {
+        if (hasScrim) {
             scrimAlpha.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = fadeInMs, easing = LinearEasing),
             )
+        }
+
+        if (countdown > 0) {
+            // Wait for the sparkle animation to finish before showing the countdown.
+            sparksJob?.join()
+            for (number in countdown downTo 1) {
+                countdownNumber = number
+                delay(1000L)
+            }
+            countdownNumber = null
+            currentOnCountdownFinished()
+
             var waited = 0
             while (!currentReady && waited < MAX_READY_WAIT_MS) {
                 delay(50)
@@ -510,33 +554,88 @@ fun TransitionOverlay(
                 targetValue = 0f,
                 animationSpec = tween(durationMillis = fadeOutMs, easing = LinearEasing),
             )
+        } else {
+            currentOnCountdownFinished()
+            if (cfg.crossfade) {
+                var waited = 0
+                while (!currentReady && waited < MAX_READY_WAIT_MS) {
+                    delay(50)
+                    waited += 50
+                }
+                delay(holdMs.toLong())
+                scrimAlpha.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = fadeOutMs, easing = LinearEasing),
+                )
+            }
+            sparksJob?.join()
         }
 
-        sparksJob?.join()
         visible = false
         activeScene = null
+        countdownNumber = null
         scrimAlpha.snapTo(0f)
         sparksProgress.snapTo(0f)
     }
 
     val scene = activeScene
     if (visible) {
-        Canvas(modifier = modifier.fillMaxSize()) {
-            if (config.crossfade && scrimAlpha.value > 0f) {
-                drawRect(
-                    color = Color.Black.copy(alpha = scrimAlpha.value.coerceIn(0f, 1f)),
-                )
-            }
-            if (config.sparks && scene != null) {
-                val progress = sparksProgress.value
-                if (progress > 0f && progress < 1f) {
-                    when (scene) {
-                        is SparkleScene.Wave -> drawWave(scene, progress)
-                        is SparkleScene.Twinkle -> drawTwinkle(scene, progress)
-                        is SparkleScene.Burst -> drawBurst(scene, progress)
+        Box(
+            modifier = modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                if (scrimAlpha.value > 0f) {
+                    drawRect(
+                        color = Color.Black.copy(alpha = scrimAlpha.value.coerceIn(0f, 1f)),
+                    )
+                }
+                if (config.sparks && scene != null) {
+                    val progress = sparksProgress.value
+                    if (progress > 0f && progress < 1f) {
+                        when (scene) {
+                            is SparkleScene.Wave -> drawWave(scene, progress)
+                            is SparkleScene.Twinkle -> drawTwinkle(scene, progress)
+                            is SparkleScene.Burst -> drawBurst(scene, progress)
+                        }
                     }
                 }
             }
+            countdownNumber?.let { number ->
+                CountdownNumber(number = number)
+            }
         }
     }
+}
+
+@kotlin.OptIn(androidx.tv.material3.ExperimentalTvMaterial3Api::class)
+@Composable
+private fun CountdownNumber(
+    number: Int,
+    modifier: Modifier = Modifier,
+) {
+    val scale = remember(number) { Animatable(0.55f) }
+    LaunchedEffect(number) {
+        scale.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 200, easing = LinearEasing),
+        )
+    }
+    Text(
+        text = number.toString(),
+        color = Color(0xFFFFD700),
+        style = TextStyle(
+            fontSize = 180.sp,
+            fontWeight = FontWeight.Bold,
+            shadow = Shadow(
+                color = Color.Black,
+                offset = Offset(0f, 6f),
+                blurRadius = 24f,
+            ),
+        ),
+        modifier = modifier.graphicsLayer {
+            scaleX = scale.value
+            scaleY = scale.value
+        },
+    )
 }
