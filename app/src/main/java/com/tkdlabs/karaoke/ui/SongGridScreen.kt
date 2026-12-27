@@ -51,18 +51,11 @@ fun SongGridScreen(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
       ) {
         SkinArtwork(skin = skin, modifier = Modifier.size(56.dp))
-        Column {
-          Text(
-            text = "Karaoke TV",
-            style = MaterialTheme.typography.headlineLarge,
-            color = skin.onSurface,
-          )
-          Text(
-            text = "${skin.name} • ${skin.tagline}",
-            style = MaterialTheme.typography.bodyMedium,
-            color = skin.secondary,
-          )
-        }
+        Text(
+          text = "Karaoke TV",
+          style = MaterialTheme.typography.headlineLarge,
+          color = skin.onSurface,
+        )
       }
       Button(onClick = { onSettingsClick() }) {
         Text("Settings")

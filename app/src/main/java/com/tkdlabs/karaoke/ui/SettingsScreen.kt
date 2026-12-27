@@ -125,18 +125,11 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     SkinArtwork(skin = skin, modifier = Modifier.size(56.dp))
-                    Column {
-                        Text(
-                            text = "Settings",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = skin.onSurface,
-                        )
-                        Text(
-                            text = "${skin.name} • ${skin.tagline}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = skin.onSurfaceMuted,
-                        )
-                    }
+                    Text(
+                        text = "Settings",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = skin.onSurface,
+                    )
                 }
                 Button(onClick = { onBack() }) {
                     Text("Back")
