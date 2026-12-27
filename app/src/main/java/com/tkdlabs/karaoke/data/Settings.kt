@@ -19,6 +19,7 @@ class Settings(private val context: Context) {
     private val defaultVocalIndexKey = intPreferencesKey("default_vocal_index")
     private val defaultLyricsModeKey = intPreferencesKey("default_lyrics_mode")
     private val lyricsSourceKey = intPreferencesKey("lyrics_source")
+    private val showGeneratedIntroKey = booleanPreferencesKey("show_generated_intro")
     private val fillerSongIdKey = stringPreferencesKey("filler_song_id")
     private val transitionSparksKey = booleanPreferencesKey("hidden_transition_sparks")
     private val transitionCrossfadeKey = booleanPreferencesKey("hidden_transition_crossfade")
@@ -40,6 +41,10 @@ class Settings(private val context: Context) {
 
     val defaultLyricsSource: Flow<Int> = context.dataStore.data.map { prefs ->
         prefs[lyricsSourceKey] ?: DEFAULT_LYRICS_SOURCE
+    }
+
+    val showGeneratedIntro: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[showGeneratedIntroKey] ?: DEFAULT_SHOW_GENERATED_INTRO
     }
 
     val fillerSongId: Flow<String?> = context.dataStore.data.map { prefs ->
@@ -74,6 +79,10 @@ class Settings(private val context: Context) {
 
     suspend fun setDefaultLyricsSource(index: Int) {
         context.dataStore.edit { prefs -> prefs[lyricsSourceKey] = index }
+    }
+
+    suspend fun setShowGeneratedIntro(enabled: Boolean) {
+        context.dataStore.edit { prefs -> prefs[showGeneratedIntroKey] = enabled }
     }
 
     suspend fun setFillerSongId(songId: String?) {
@@ -114,6 +123,7 @@ class Settings(private val context: Context) {
         const val DEFAULT_VOCAL_INDEX = 1 // Guide
         const val DEFAULT_LYRICS_MODE = 1 // Lyrics (original language)
         const val DEFAULT_LYRICS_SOURCE = 0 // Video overlay
+        const val DEFAULT_SHOW_GENERATED_INTRO = true
         val DEFAULT_FILLER_SONG_ID: String? = null // Filler disabled
         const val RANDOM_FILLER_SONG_ID = "__random__"
         const val MIN_TRANSITION_DURATION_MS = 400

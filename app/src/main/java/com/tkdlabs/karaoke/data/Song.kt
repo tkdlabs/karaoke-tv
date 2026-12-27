@@ -13,6 +13,7 @@ data class Song(
     @Json(name = "thumbnail_url") val thumbnailUrl: String?,
     @Json(name = "variants_status") val variantsStatus: String?,
     @Json(name = "overlay_status") val overlayStatus: String?,
+    @Json(name = "generated") val generated: Boolean = false,
 ) {
     val isPlayable: Boolean get() = variantsStatus == "ready"
     val hasOverlay: Boolean get() = overlayStatus == "ready"

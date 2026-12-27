@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
                 val defaultVocalIndex by settings.defaultVocalIndex.collectAsState(initial = Settings.DEFAULT_VOCAL_INDEX)
                 val defaultLyricsMode by settings.defaultLyricsMode.collectAsState(initial = Settings.DEFAULT_LYRICS_MODE)
                 val defaultLyricsSource by settings.defaultLyricsSource.collectAsState(initial = Settings.DEFAULT_LYRICS_SOURCE)
+                val showGeneratedIntro by settings.showGeneratedIntro.collectAsState(initial = Settings.DEFAULT_SHOW_GENERATED_INTRO)
                 val fillerSongId by settings.fillerSongId.collectAsState(initial = Settings.DEFAULT_FILLER_SONG_ID)
                 val transitionConfig by settings.transitionConfig.collectAsState(initial = Settings.DEFAULT_TRANSITION_CONFIG)
                 var songsState by remember { mutableStateOf<SongsState>(SongsState.Loading) }
@@ -129,6 +130,7 @@ class MainActivity : ComponentActivity() {
                                         songs = playableSongs,
                                         randomizeSongs = fillerSongId == Settings.RANDOM_FILLER_SONG_ID,
                                         transitionConfig = transitionConfig,
+                                        showGeneratedIntro = showGeneratedIntro,
                                         vocalIndex = vocalIndex,
                                         onPickSong = { picked ->
                                             fillerActive = false
@@ -160,6 +162,7 @@ class MainActivity : ComponentActivity() {
                                             onVocalIndexChange = { vocalIndex = it },
                                             defaultLyricsMode = defaultLyricsMode,
                                             nativeLyrics = defaultLyricsSource == 1,
+                                            showGeneratedIntro = showGeneratedIntro,
                                             onQueueSong = { queued ->
                                                 if (queued.id != song.id && queue.none { it.id == queued.id }) {
                                                     queue = queue + queued
@@ -235,6 +238,7 @@ class MainActivity : ComponentActivity() {
                                 currentLyricsSource = defaultLyricsSource,
                                 playableSongs = playableSongs,
                                 currentFillerSongId = fillerSongId,
+                                currentShowGeneratedIntro = showGeneratedIntro,
                                 onSaveUrl = { newUrl ->
                                     scope.launch { settings.setBackendUrl(newUrl) }
                                 },
@@ -249,6 +253,9 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onSaveFillerSongId = { id ->
                                     scope.launch { settings.setFillerSongId(id) }
+                                },
+                                onSaveShowGeneratedIntro = { enabled ->
+                                    scope.launch { settings.setShowGeneratedIntro(enabled) }
                                 },
                                 onBack = { navController.popBackStack() },
                             )

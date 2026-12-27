@@ -6,6 +6,7 @@ import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.annotation.OptIn
 import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
@@ -26,6 +27,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -45,6 +47,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+internal const val GENERATED_INTRO_TOTAL_MS = 4_000L
+internal const val GENERATED_INTRO_FADE_MS = 400
+
 @kotlin.OptIn(ExperimentalTvMaterial3Api::class)
 @OptIn(UnstableApi::class)
 @Composable
@@ -58,6 +63,7 @@ fun PlayerScreen(
     onVocalIndexChange: (Int) -> Unit,
     defaultLyricsMode: Int,
     nativeLyrics: Boolean,
+    showGeneratedIntro: Boolean,
     onQueueSong: (Song) -> Unit,
     onRemoveQueued: (Int) -> Unit,
     onClearQueue: () -> Unit,
@@ -79,6 +85,10 @@ fun PlayerScreen(
     }
     var hudVisible by remember { mutableStateOf(true) }
     var hudTimestamp by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    // AI-generated video intro — shown once when playback starts, then fades out.
+    var generatedIntroVisible by remember(song.id) { mutableStateOf(false) }
+
     var searchOpen by remember { mutableStateOf(false) }
     var okDownTime by remember { mutableLongStateOf(0L) }
     var okLongPressed by remember { mutableStateOf(false) }
@@ -119,6 +129,20 @@ fun PlayerScreen(
     }
     var audioPlayer by remember { mutableStateOf(audioPlayerA) }
     var preloadPlayer by remember { mutableStateOf(audioPlayerB) }
+
+    LaunchedEffect(song.id, showGeneratedIntro) {
+        if (!song.generated || !showGeneratedIntro) {
+            generatedIntroVisible = false
+            return@LaunchedEffect
+        }
+        // Wait for actual playback so the notice sits over the video, not a blank surface.
+        while (!videoPlayer.isPlaying) {
+            delay(50)
+        }
+        generatedIntroVisible = true
+        delay(GENERATED_INTRO_TOTAL_MS - 2 * GENERATED_INTRO_FADE_MS)
+        generatedIntroVisible = false
+    }
 
     // Load initial media — native mode always uses the plain video stream
     LaunchedEffect(song.id) {
@@ -497,6 +521,18 @@ fun PlayerScreen(
             modifier = Modifier.fillMaxSize(),
         )
 
+        // AI-generated intro overlay — non-interactive and display-only.
+        if (song.generated && showGeneratedIntro) {
+            AnimatedVisibility(
+                visible = generatedIntroVisible,
+                enter = fadeIn(tween(GENERATED_INTRO_FADE_MS)),
+                exit = fadeOut(tween(GENERATED_INTRO_FADE_MS)),
+                modifier = Modifier.align(Alignment.Center),
+            ) {
+                GeneratedIntroOverlay()
+            }
+        }
+
         // Native LRC lyrics overlay
         if (nativeLyrics) {
             NativeLyricsOverlay(
@@ -635,6 +671,29 @@ private fun playbackStateListener(name: String, player: ExoPlayer) = object : Pl
             "player" to name,
             "error" to (error.message ?: "unknown"),
             "code" to error.errorCode,
+        )
+    }
+}
+
+@kotlin.OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+internal fun GeneratedIntroOverlay(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .background(Color.Black.copy(alpha = 0.65f))
+            .padding(horizontal = 40.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = "AI GENERATED",
+            color = Color.White,
+            style = MaterialTheme.typography.headlineLarge.copy(letterSpacing = 6.sp),
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "Fictional performers",
+            color = Color.White.copy(alpha = 0.85f),
+            style = MaterialTheme.typography.titleMedium,
         )
     }
 }

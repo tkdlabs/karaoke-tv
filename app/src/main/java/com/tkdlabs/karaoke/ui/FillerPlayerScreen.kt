@@ -5,6 +5,7 @@ import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -87,6 +88,7 @@ fun FillerPlayerScreen(
     songs: List<Song>,
     randomizeSongs: Boolean,
     transitionConfig: TransitionConfig,
+    showGeneratedIntro: Boolean,
     vocalIndex: Int,
     onPickSong: (Song) -> Unit,
     onBack: () -> Unit,
@@ -97,6 +99,7 @@ fun FillerPlayerScreen(
 
     var searchOpen by remember { mutableStateOf(false) }
     var currentFillerSong by remember(song.id) { mutableStateOf(song) }
+    var generatedIntroVisible by remember(currentFillerSong.id) { mutableStateOf(false) }
     var segmentTransitionTrigger by remember { mutableIntStateOf(0) }
     val currentTransitionConfig by rememberUpdatedState(transitionConfig)
     val rootFocusRequester = remember { FocusRequester() }
@@ -284,6 +287,19 @@ fun FillerPlayerScreen(
         }
     }
 
+    LaunchedEffect(currentFillerSong.id, showGeneratedIntro) {
+        if (!currentFillerSong.generated || !showGeneratedIntro) {
+            generatedIntroVisible = false
+            return@LaunchedEffect
+        }
+        while (!videoPlayer.isPlaying) {
+            delay(50)
+        }
+        generatedIntroVisible = true
+        delay(GENERATED_INTRO_TOTAL_MS - 2 * GENERATED_INTRO_FADE_MS)
+        generatedIntroVisible = false
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -353,6 +369,18 @@ fun FillerPlayerScreen(
             ready = true,
             modifier = Modifier.fillMaxSize(),
         )
+
+        // AI-generated intro overlay — non-interactive and display-only.
+        if (currentFillerSong.generated && showGeneratedIntro) {
+            AnimatedVisibility(
+                visible = generatedIntroVisible,
+                enter = fadeIn(tween(GENERATED_INTRO_FADE_MS)),
+                exit = fadeOut(tween(GENERATED_INTRO_FADE_MS)),
+                modifier = Modifier.align(Alignment.Center),
+            ) {
+                GeneratedIntroOverlay()
+            }
+        }
 
         // Pick-next-song prompt
         AnimatedVisibility(

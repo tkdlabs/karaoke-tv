@@ -38,11 +38,13 @@ fun SettingsScreen(
     currentLyricsSource: Int,
     playableSongs: List<Song>,
     currentFillerSongId: String?,
+    currentShowGeneratedIntro: Boolean,
     onSaveUrl: (String) -> Unit,
     onSaveVocalIndex: (Int) -> Unit,
     onSaveLyricsMode: (Int) -> Unit,
     onSaveLyricsSource: (Int) -> Unit,
     onSaveFillerSongId: (String?) -> Unit,
+    onSaveShowGeneratedIntro: (Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
     var editingUrl by remember { mutableStateOf(false) }
@@ -191,6 +193,17 @@ fun SettingsScreen(
                                 )
                             }
                         }
+                    }
+
+                    SettingsCard {
+                        SectionHeader(
+                            title = "AI-Generated Intro",
+                            description = "Show 'AI GENERATED' / 'Fictional performers' when an AI video starts",
+                        )
+                        Switch(
+                            checked = currentShowGeneratedIntro,
+                            onCheckedChange = { onSaveShowGeneratedIntro(it) },
+                        )
                     }
                 }
 
