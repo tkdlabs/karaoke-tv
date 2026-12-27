@@ -521,7 +521,9 @@ fun FillerPlayerScreen(
                 visible = generatedIntroVisible,
                 enter = fadeIn(tween(GENERATED_INTRO_FADE_MS)),
                 exit = fadeOut(tween(GENERATED_INTRO_FADE_MS)),
-                modifier = Modifier.align(Alignment.Center),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(24.dp),
             ) {
                 GeneratedIntroOverlay()
             }
