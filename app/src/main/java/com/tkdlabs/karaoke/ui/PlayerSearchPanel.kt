@@ -46,6 +46,7 @@ fun PlayerSearchPanel(
     pickLabel: String = "+ Queue",
     emptyQueueText: String = "Select a song to queue it next",
     showQueue: Boolean = true,
+    allowCurrentSelection: Boolean = false,
 ) {
     var query by remember { mutableStateOf("") }
     val results = remember(songs, query) { filterSongsByQuery(songs, query) }
@@ -120,15 +121,16 @@ fun PlayerSearchPanel(
             ) {
                 items(results, key = { it.id }) { song ->
                     val isCurrent = song.id == currentSong.id
+                    val isCurrentBlocked = isCurrent && !allowCurrentSelection
                     val isQueued = song.id in queuedIds
                     SearchResultCard(
                         song = song,
                         baseUrl = baseUrl,
-                        isCurrent = isCurrent,
+                        isCurrent = isCurrentBlocked,
                         isQueued = isQueued,
                         pickLabel = pickLabel,
                         onClick = {
-                            if (!isCurrent && !isQueued) onQueueSong(song)
+                            if (!isCurrentBlocked && !isQueued) onQueueSong(song)
                         },
                     )
                 }

@@ -27,6 +27,7 @@ fun SongGridScreen(
   baseUrl: String,
   onSongSelected: (Song) -> Unit,
   onSettingsClick: () -> Unit,
+  onRetry: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   var query by rememberSaveable { mutableStateOf("") }
@@ -50,7 +51,12 @@ fun SongGridScreen(
     when (state) {
       is SongsState.Setup -> SetupScreen(onSettingsClick = onSettingsClick)
       is SongsState.Loading -> LoadingScreen()
-      is SongsState.Error -> ErrorScreen(message = state.message, baseUrl = baseUrl)
+      is SongsState.Error -> ErrorScreen(
+        message = state.message,
+        baseUrl = baseUrl,
+        onRetry = onRetry,
+        onSettingsClick = onSettingsClick,
+      )
       is SongsState.Success -> {
         val playable = remember(state.songs) { state.songs.filter { it.isPlayable } }
         if (playable.isEmpty()) {
@@ -138,7 +144,12 @@ private fun LoadingScreen() {
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun ErrorScreen(message: String, baseUrl: String) {
+private fun ErrorScreen(
+  message: String,
+  baseUrl: String,
+  onRetry: () -> Unit,
+  onSettingsClick: () -> Unit,
+) {
   Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
       Text(text = "😶", fontSize = 80.sp)
@@ -162,6 +173,15 @@ private fun ErrorScreen(message: String, baseUrl: String) {
         textAlign = TextAlign.Center,
         modifier = Modifier.widthIn(max = 600.dp),
       )
+      Spacer(modifier = Modifier.height(24.dp))
+      Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Button(onClick = onRetry) {
+          Text("Retry")
+        }
+        Button(onClick = onSettingsClick) {
+          Text("Settings")
+        }
+      }
     }
   }
 }

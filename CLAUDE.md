@@ -71,6 +71,8 @@ The app expects the karaoke backend on the configured base URL:
 
 - `MainActivity.kt` — navigation, Retrofit client, DataStore settings, current
   song and playback queue state
+- `ui/StartScreen.kt` — starting destination: filler-first idle screen when a
+  filler song is configured, with setup/loading/error/library fallback
 - `ui/SongGridScreen.kt` — song library, search and first-run setup state
 - `ui/PlayerScreen.kt` — muted video player + two audio ExoPlayer instances for
   seamless variant switching, drift correction, native lyric overlay

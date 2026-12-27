@@ -18,6 +18,7 @@ import com.tkdlabs.karaoke.ui.PlayerScreen
 import com.tkdlabs.karaoke.ui.SettingsScreen
 import com.tkdlabs.karaoke.ui.SongGridScreen
 import com.tkdlabs.karaoke.ui.SongsState
+import com.tkdlabs.karaoke.ui.StartScreen
 import com.tkdlabs.karaoke.ui.TransitionOverlay
 import com.tkdlabs.karaoke.ui.theme.KaraokeTheme
 import com.squareup.moshi.Moshi
@@ -51,6 +52,7 @@ class MainActivity : ComponentActivity() {
                 var vocalIndex by remember { mutableIntStateOf(Settings.DEFAULT_VOCAL_INDEX) }
                 var transitionTrigger by remember { mutableIntStateOf(0) }
                 var transitionReady by remember { mutableStateOf(false) }
+                var songsRetryKey by remember { mutableIntStateOf(0) }
                 val scope = rememberCoroutineScope()
                 val playableSongs = remember(songsState) {
                     (songsState as? SongsState.Success)
@@ -81,7 +83,7 @@ class MainActivity : ComponentActivity() {
                 // Load songs when the backend URL changes. Keying on the Retrofit
                 // proxy is unsafe: its Object.equals is not reflexive, so Compose
                 // would treat the key as changed on every recomposition.
-                LaunchedEffect(baseUrl) {
+                LaunchedEffect(baseUrl, songsRetryKey) {
                     if (api == null) {
                         songsState = SongsState.Setup
                         return@LaunchedEffect
@@ -96,22 +98,45 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                val playSelectedSong: (Song) -> Unit = { song ->
+                    currentSong = song
+                    fillerActive = false
+                    activeFillerSong = null
+                    queue = emptyList()
+                    vocalIndex = defaultVocalIndex
+                    transitionReady = false
+                    transitionTrigger += 1
+                    navController.navigate("player")
+                }
+
                 Box(modifier = Modifier.fillMaxSize()) {
-                    NavHost(navController = navController, startDestination = "grid") {
+                    NavHost(navController = navController, startDestination = "home") {
+                        composable("home") {
+                            StartScreen(
+                                state = songsState,
+                                baseUrl = baseUrl ?: "",
+                                fillerSongId = fillerSongId,
+                                playableSongs = playableSongs,
+                                transitionConfig = transitionConfig,
+                                showGeneratedIntro = showGeneratedIntro,
+                                defaultVocalIndex = defaultVocalIndex,
+                                onRetry = { songsRetryKey += 1 },
+                                onSongSelected = playSelectedSong,
+                                onSettingsClick = {
+                                    navController.navigate("settings")
+                                },
+                                onLibraryClick = {
+                                    navController.navigate("grid")
+                                },
+                            )
+                        }
+
                         composable("grid") {
                             SongGridScreen(
                                 state = songsState,
                                 baseUrl = baseUrl ?: "",
-                                onSongSelected = { song ->
-                                    currentSong = song
-                                    fillerActive = false
-                                    activeFillerSong = null
-                                    queue = emptyList()
-                                    vocalIndex = defaultVocalIndex
-                                    transitionReady = false
-                                    transitionTrigger += 1
-                                    navController.navigate("player")
-                                },
+                                onRetry = { songsRetryKey += 1 },
+                                onSongSelected = playSelectedSong,
                                 onSettingsClick = {
                                     navController.navigate("settings")
                                 },

@@ -92,6 +92,9 @@ fun FillerPlayerScreen(
     vocalIndex: Int,
     onPickSong: (Song) -> Unit,
     onBack: () -> Unit,
+    isStartScreen: Boolean = false,
+    onSettingsClick: (() -> Unit)? = null,
+    onLibraryClick: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -104,11 +107,18 @@ fun FillerPlayerScreen(
     val currentTransitionConfig by rememberUpdatedState(transitionConfig)
     val rootFocusRequester = remember { FocusRequester() }
     val searchFocusRequester = remember { FocusRequester() }
+    val promptFocusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(searchOpen) {
+    LaunchedEffect(searchOpen, isStartScreen) {
+        if (!searchOpen && isStartScreen) {
+            withFrameNanos { }
+        }
         runCatching {
-            if (searchOpen) searchFocusRequester.requestFocus()
-            else rootFocusRequester.requestFocus()
+            when {
+                searchOpen -> searchFocusRequester.requestFocus()
+                isStartScreen -> promptFocusRequester.requestFocus()
+                else -> rootFocusRequester.requestFocus()
+            }
         }
     }
 
@@ -320,7 +330,8 @@ fun FillerPlayerScreen(
                         else -> false
                     }
                 } else {
-                    if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER &&
+                    if (!isStartScreen &&
+                        keyCode == KeyEvent.KEYCODE_DPAD_CENTER &&
                         event.type == KeyEventType.KeyUp
                     ) {
                         return@onPreviewKeyEvent true
@@ -332,10 +343,14 @@ fun FillerPlayerScreen(
                             true
                         }
                         KeyEvent.KEYCODE_DPAD_CENTER -> {
-                            if (event.nativeKeyEvent.repeatCount == 0) {
-                                searchOpen = true
+                            if (isStartScreen) {
+                                false
+                            } else {
+                                if (event.nativeKeyEvent.repeatCount == 0) {
+                                    searchOpen = true
+                                }
+                                true
                             }
-                            true
                         }
                         KeyEvent.KEYCODE_PROG_BLUE,
                         KeyEvent.KEYCODE_SEARCH,
@@ -350,7 +365,7 @@ fun FillerPlayerScreen(
                 }
             }
             .focusRequester(rootFocusRequester)
-            .focusable(enabled = !searchOpen),
+            .focusable(enabled = !searchOpen && !isStartScreen),
     ) {
         // Video surface
         AndroidView(
@@ -402,7 +417,7 @@ fun FillerPlayerScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "Queue is empty",
+                    text = if (isStartScreen) "Ready when you are" else "Queue is empty",
                     style = MaterialTheme.typography.titleMedium,
                     color = Color(0xFFFFD700),
                 )
@@ -421,12 +436,37 @@ fun FillerPlayerScreen(
                     textAlign = TextAlign.Center,
                 )
                 Spacer(modifier = Modifier.height(20.dp))
-                Button(onClick = { searchOpen = true }) {
-                    Text("Search for a song")
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(
+                        onClick = { searchOpen = true },
+                        modifier = if (isStartScreen) {
+                            Modifier.focusRequester(promptFocusRequester)
+                        } else {
+                            Modifier
+                        },
+                    ) {
+                        Text("Search for a song")
+                    }
+                    if (isStartScreen) {
+                        onLibraryClick?.let { openLibrary ->
+                            Button(onClick = openLibrary) {
+                                Text("Browse library")
+                            }
+                        }
+                        onSettingsClick?.let { openSettings ->
+                            Button(onClick = openSettings) {
+                                Text("Settings")
+                            }
+                        }
+                    }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "Press OK or Search to find a song • Back returns to the library",
+                    text = if (isStartScreen) {
+                        "Use the D-pad to choose • OK or Search finds a song • Back opens the library"
+                    } else {
+                        "Press OK or Search to find a song • Back returns to the library"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.7f),
                     textAlign = TextAlign.Center,
@@ -457,6 +497,7 @@ fun FillerPlayerScreen(
                 title = "Pick Your Next Song",
                 pickLabel = "+ Play",
                 showQueue = false,
+                allowCurrentSelection = true,
             )
         }
     }
