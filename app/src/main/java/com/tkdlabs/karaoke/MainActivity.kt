@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
                 var activeFillerSong by remember { mutableStateOf<Song?>(null) }
                 var queue by remember { mutableStateOf<List<Song>>(emptyList()) }
                 var vocalIndex by remember { mutableIntStateOf(Settings.DEFAULT_VOCAL_INDEX) }
+                var pitch by remember { mutableIntStateOf(0) }
                 var transitionTrigger by remember { mutableIntStateOf(0) }
                 var transitionReady by remember { mutableStateOf(false) }
                 var transitionCancelled by remember { mutableStateOf(false) }
@@ -107,6 +108,7 @@ class MainActivity : ComponentActivity() {
                     activeFillerSong = null
                     queue = emptyList()
                     vocalIndex = defaultVocalIndex
+                    pitch = 0
                     transitionCancelled = false
                     playbackStartAllowed = false
                     transitionReady = false
@@ -163,6 +165,8 @@ class MainActivity : ComponentActivity() {
                                         showGeneratedIntro = showGeneratedIntro,
                                         vocalIndex = vocalIndex,
                                         onPickSong = { picked ->
+                                            // Keep pitch and vocal level from the previous queue
+                                            // when continuing straight into singing from filler.
                                             fillerActive = false
                                             activeFillerSong = null
                                             currentSong = picked
@@ -192,7 +196,9 @@ class MainActivity : ComponentActivity() {
                                             songs = playableSongs,
                                             queue = queue,
                                             vocalIndex = vocalIndex,
+                                            pitch = pitch,
                                             onVocalIndexChange = { vocalIndex = it },
+                                            onPitchChange = { pitch = it },
                                             defaultLyricsMode = defaultLyricsMode,
                                             nativeLyrics = defaultLyricsSource == 1,
                                             showGeneratedIntro = showGeneratedIntro,
@@ -213,6 +219,7 @@ class MainActivity : ComponentActivity() {
                                                     playbackStartAllowed = false
                                                     transitionReady = false
                                                     transitionTrigger += 1
+                                                    pitch = 0
                                                     currentSong = next
                                                     queue = queue.drop(1)
                                                 }
@@ -224,6 +231,7 @@ class MainActivity : ComponentActivity() {
                                                     playbackStartAllowed = false
                                                     transitionReady = false
                                                     transitionTrigger += 1
+                                                    pitch = 0
                                                     currentSong = next
                                                     queue = queue.drop(1)
                                                 } else {

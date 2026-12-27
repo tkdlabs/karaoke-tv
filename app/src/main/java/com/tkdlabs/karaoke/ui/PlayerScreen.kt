@@ -60,7 +60,9 @@ fun PlayerScreen(
     songs: List<Song>,
     queue: List<Song>,
     vocalIndex: Int,
+    pitch: Int,
     onVocalIndexChange: (Int) -> Unit,
+    onPitchChange: (Int) -> Unit,
     defaultLyricsMode: Int,
     nativeLyrics: Boolean,
     showGeneratedIntro: Boolean,
@@ -81,7 +83,6 @@ fun PlayerScreen(
     val currentOnReady = rememberUpdatedState(onReady)
     val currentStartAllowed by rememberUpdatedState(startAllowed)
 
-    var pitch by remember { mutableIntStateOf(0) }
     var lyricsModeIndex by remember {
         mutableIntStateOf(if (song.hasOverlay && !nativeLyrics) defaultLyricsMode else 0)
     }
@@ -461,16 +462,16 @@ fun PlayerScreen(
                         KeyEvent.KEYCODE_DPAD_UP -> {
                             val newPitch = (pitch + 1).coerceAtMost(3)
                             if (newPitch != pitch) {
-                                pitch = newPitch
-                                switchAudioVariant(pitch, vocal.value)
+                                onPitchChange(newPitch)
+                                switchAudioVariant(newPitch, vocal.value)
                             }
                             true
                         }
                         KeyEvent.KEYCODE_DPAD_DOWN -> {
                             val newPitch = (pitch - 1).coerceAtLeast(-3)
                             if (newPitch != pitch) {
-                                pitch = newPitch
-                                switchAudioVariant(pitch, vocal.value)
+                                onPitchChange(newPitch)
+                                switchAudioVariant(newPitch, vocal.value)
                             }
                             true
                         }
