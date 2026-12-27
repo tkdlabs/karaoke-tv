@@ -17,7 +17,7 @@ hearing as the one to sing next.
   track alongside **Search for a song** (and the start-screen library/settings
   actions).
 - The filler search picker allows selecting the currently playing filler song.
-- Picking any song from the filler screen starts a ~900 ms transition:
+- Picking any song from the filler screen starts a ~1 s transition:
   - Plays a synthesized DJ vinyl scratch/spin-down SFX (no external asset).
   - Slows filler audio speed and pitch together and slows the filler video.
   - Fades the filler audio out and pauses playback.

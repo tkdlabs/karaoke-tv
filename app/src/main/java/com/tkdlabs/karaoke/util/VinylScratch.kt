@@ -15,7 +15,8 @@ import kotlin.random.Random
  * asset is bundled.
  */
 object VinylScratch {
-    const val DURATION_MS = 900L
+    const val DURATION_MS = 1_000L
+    private const val ACCEL_END = 0.18f
     private const val SAMPLE_RATE = 48_000
     private const val TWO_PI = Math.PI * 2.0
     private const val MASTER_GAIN = 0.38f
@@ -149,8 +150,8 @@ object VinylScratch {
         val mixR = FloatArray(totalSamples)
 
         // A few scratch strokes whose spacing widens as the record slows down.
-        val strokeStartsMs = floatArrayOf(0f, 135f, 310f, 545f)
-        val strokeDurationsMs = floatArrayOf(115f, 155f, 205f, 330f)
+        val strokeStartsMs = floatArrayOf(0f, 140f, 320f, 560f)
+        val strokeDurationsMs = floatArrayOf(115f, 160f, 220f, 360f)
         val strokePans = floatArrayOf(-0.35f, 0.32f, -0.22f, 0.18f)
         val strokeGains = floatArrayOf(1f, 0.93f, 0.86f, 0.78f)
 
@@ -180,9 +181,19 @@ object VinylScratch {
                 }
             }
 
+            // Brief wind-up, then spin-down, for both filter cutoff and tone pitch.
+            val windUp = t < ACCEL_END
+            val sweep = if (windUp) {
+                val u = t / ACCEL_END
+                0.85f + 0.55f * sin(PI * u / 2.0).toFloat()
+            } else {
+                val u = ((t - ACCEL_END) / (1f - ACCEL_END)).coerceIn(0f, 1f)
+                1.40f - 1.12f * u.pow(1.25f)
+            }
+
             // Moving high-pass noise creates the needle/friction scratch character.
-            val strokePitch = 1f - 0.28f * strokeProgress
-            val cutoff = (3600f * (1f - 0.76f * t) * strokePitch + 480f).coerceIn(350f, 6000f)
+            val strokePitch = 1f - 0.24f * strokeProgress
+            val cutoff = (2700f * sweep * strokePitch + 420f).coerceIn(320f, 6500f)
             val alpha = (1.0 - exp(-TWO_PI * cutoff / SAMPLE_RATE)).toFloat().coerceIn(0.001f, 0.95f)
             lowL += alpha * (noiseL[i] - lowL)
             lowR += alpha * (noiseR[i] - lowR)
@@ -196,15 +207,25 @@ object VinylScratch {
             val panL = 0.5f * (1f - pan)
             val panR = 0.5f * (1f + pan)
 
-            // Descending turntable tone reinforces the spin-down effect.
-            val toneFreq = 210.0 * 0.22.pow(t.toDouble())
+            // Turntable tone winds up briefly, then falls as the record slows down.
+            val toneFreq = if (windUp) {
+                val u = t / ACCEL_END
+                150.0 * (420.0 / 150.0).pow(u.toDouble())
+            } else {
+                val u = ((t - ACCEL_END) / (1f - ACCEL_END)).coerceIn(0f, 1f)
+                420.0 * (45.0 / 420.0).pow(u.toDouble())
+            }
             tonePhase += TWO_PI * toneFreq / SAMPLE_RATE
-            val toneEnv = (1f - t).coerceAtLeast(0f)
+            val toneEnv = if (windUp) {
+                0.55f + 0.45f * (t / ACCEL_END)
+            } else {
+                ((1f - t) / (1f - ACCEL_END)).coerceIn(0f, 1f)
+            }
             val tone = (
                 sin(tonePhase) * 0.58 +
                     sin(tonePhase * 2.0) * 0.18 +
                     sin(tonePhase * 3.0) * 0.08
-                ).toFloat() * toneEnv * 0.16f
+                ).toFloat() * toneEnv * 0.17f
 
             val click = if (ms < 14f) {
                 (1f - ms / 14f) * sin(TWO_PI * 95.0 * ms / 1000.0).toFloat() * 0.12f

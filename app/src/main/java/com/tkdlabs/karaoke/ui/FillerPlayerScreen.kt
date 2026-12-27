@@ -51,12 +51,34 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.pow
+import kotlin.math.sin
 import kotlin.random.Random
 
 private const val FILLER_FRAGMENT_MS = 30_000L
 private const val FILLER_CROSSFADE_MS = 800L
 private const val FILLER_FADE_STEP_MS = 50L
 private const val FILLER_MIN_GAP_MS = 15_000L
+private const val SCRATCH_ACCEL_END = 0.18f
+private const val SCRATCH_PEAK_SPEED = 1.30f
+private const val SCRATCH_END_SPEED = 0.12f
+
+internal fun scratchPlaybackSpeed(progress: Float): Float {
+    val p = progress.coerceIn(0f, 1f)
+    return if (p <= SCRATCH_ACCEL_END) {
+        val u = p / SCRATCH_ACCEL_END
+        1f + (SCRATCH_PEAK_SPEED - 1f) * sin(Math.PI * u / 2.0).toFloat()
+    } else {
+        val u = (p - SCRATCH_ACCEL_END) / (1f - SCRATCH_ACCEL_END)
+        SCRATCH_PEAK_SPEED - (SCRATCH_PEAK_SPEED - SCRATCH_END_SPEED) * u.pow(1.35f)
+    }
+}
+
+internal fun scratchVolumeFade(progress: Float): Float {
+    val p = progress.coerceIn(0f, 1f)
+    if (p <= SCRATCH_ACCEL_END) return 1f
+    val u = (p - SCRATCH_ACCEL_END) / (1f - SCRATCH_ACCEL_END)
+    return 1f - u * u
+}
 
 private data class FillerSegment(
     val song: Song,
@@ -333,16 +355,17 @@ fun FillerPlayerScreen(
         scope.launch {
             try {
                 VinylScratch.play()
-                val steps = 30
+                val steps = 40
                 val stepMs = (VinylScratch.DURATION_MS / steps).coerceAtLeast(1L)
                 for (step in 1..steps) {
                     val progress = step.toFloat() / steps
-                    val speed = (1f - 0.85f * progress.pow(1.35f)).coerceAtLeast(0.12f)
+                    val speed = scratchPlaybackSpeed(progress)
+                    val fade = scratchVolumeFade(progress)
                     videoPlayer.setPlaybackSpeed(speed)
                     audioPlayers.forEachIndexed { index, player ->
                         if (player.isPlaying) {
                             player.setPlaybackParameters(PlaybackParameters(speed, speed))
-                            player.volume = initialVolumes[index] * (1f - progress * progress)
+                            player.volume = initialVolumes[index] * fade
                         }
                     }
                     delay(stepMs)
