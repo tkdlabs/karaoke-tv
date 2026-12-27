@@ -15,7 +15,7 @@ import kotlin.random.Random
  * external audio asset is bundled.
  */
 object VinylScratch {
-    const val DURATION_MS = 4_000L
+    const val DURATION_MS = 3_000L
     private const val ACCEL_END = 0.18f
     private const val SAMPLE_RATE = 48_000
     private const val TWO_PI = Math.PI * 2.0
