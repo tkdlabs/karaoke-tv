@@ -505,7 +505,7 @@ fun FillerPlayerScreen(
             ) {
                 SkinArtwork(skin = skin, modifier = Modifier.size(42.dp))
                 Column {
-                    SkinChip(text = "FILLER MODE", color = skin.accent, skin = skin)
+                    SkinChip(text = "NOW PLAYING", color = skin.accent, skin = skin)
                     Spacer(modifier = Modifier.height(5.dp))
                     Text(
                         text = currentFillerSong.title,
@@ -555,38 +555,12 @@ fun FillerPlayerScreen(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     SkinArtwork(skin = skin, modifier = Modifier.size(58.dp))
-                    Column {
-                        SkinChip(
-                            text = if (isStartScreen) "PARTY READY" else "INTERMISSION",
-                            color = skin.accent,
-                            skin = skin,
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "Pick your next song",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = skin.onSurface,
-                        )
-                    }
+                    Text(
+                        text = "Pick your next song",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = skin.onSurface,
+                    )
                 }
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = "NOW PLAYING FILLER",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        letterSpacing = 1.5.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    color = skin.onSurfaceMuted,
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = currentFillerSong.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = skin.secondary,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
                 Spacer(modifier = Modifier.height(18.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(
