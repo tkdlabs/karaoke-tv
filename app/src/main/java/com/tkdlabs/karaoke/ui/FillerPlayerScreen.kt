@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -38,11 +39,18 @@ import com.tkdlabs.karaoke.data.KaraokeApi
 import com.tkdlabs.karaoke.data.Settings
 import com.tkdlabs.karaoke.data.Song
 import com.tkdlabs.karaoke.data.TransitionConfig
+import com.tkdlabs.karaoke.util.PlaybackLogger
+import com.tkdlabs.karaoke.util.VinylScratch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.pow
 import kotlin.random.Random
 
 private const val FILLER_FRAGMENT_MS = 30_000L
@@ -99,27 +107,32 @@ fun FillerPlayerScreen(
     val context = LocalContext.current
     val view = LocalView.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val scope = rememberCoroutineScope()
 
     var searchOpen by remember { mutableStateOf(false) }
+    var scratchTransitioning by remember { mutableStateOf(false) }
     var currentFillerSong by remember(song.id) { mutableStateOf(song) }
     var generatedIntroVisible by remember(currentFillerSong.id) { mutableStateOf(false) }
     var segmentTransitionTrigger by remember { mutableIntStateOf(0) }
+    var playbackJob by remember { mutableStateOf<Job?>(null) }
     val currentTransitionConfig by rememberUpdatedState(transitionConfig)
     val rootFocusRequester = remember { FocusRequester() }
     val searchFocusRequester = remember { FocusRequester() }
     val promptFocusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(searchOpen, isStartScreen) {
-        if (!searchOpen && isStartScreen) {
-            withFrameNanos { }
-        }
+    LaunchedEffect(searchOpen, scratchTransitioning) {
+        withFrameNanos { }
         runCatching {
             when {
+                scratchTransitioning -> rootFocusRequester.requestFocus()
                 searchOpen -> searchFocusRequester.requestFocus()
-                isStartScreen -> promptFocusRequester.requestFocus()
-                else -> rootFocusRequester.requestFocus()
+                else -> promptFocusRequester.requestFocus()
             }
         }
+    }
+
+    LaunchedEffect(Unit) {
+        VinylScratch.prewarm()
     }
 
     val videoPlayer = remember {
@@ -139,6 +152,7 @@ fun FillerPlayerScreen(
     }
 
     LaunchedEffect(song.id, baseUrl) {
+        playbackJob = currentCoroutineContext()[Job]
         suspend fun awaitReady(player: ExoPlayer) {
             while (player.playbackState != Player.STATE_READY) {
                 delay(50)
@@ -310,10 +324,50 @@ fun FillerPlayerScreen(
         generatedIntroVisible = false
     }
 
+    fun beginScratchTransition(picked: Song) {
+        if (scratchTransitioning) return
+        scratchTransitioning = true
+        playbackJob?.cancel()
+        val audioPlayers = listOf(audioPlayerA, audioPlayerB)
+        val initialVolumes = audioPlayers.map { it.volume }
+        scope.launch {
+            try {
+                VinylScratch.play()
+                val steps = 30
+                val stepMs = (VinylScratch.DURATION_MS / steps).coerceAtLeast(1L)
+                for (step in 1..steps) {
+                    val progress = step.toFloat() / steps
+                    val speed = (1f - 0.85f * progress.pow(1.35f)).coerceAtLeast(0.12f)
+                    videoPlayer.setPlaybackSpeed(speed)
+                    audioPlayers.forEachIndexed { index, player ->
+                        if (player.isPlaying) {
+                            player.setPlaybackParameters(PlaybackParameters(speed, speed))
+                            player.volume = initialVolumes[index] * (1f - progress * progress)
+                        }
+                    }
+                    delay(stepMs)
+                }
+                audioPlayers.forEach { player ->
+                    runCatching {
+                        player.volume = 0f
+                        player.pause()
+                    }
+                }
+                runCatching { videoPlayer.pause() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                PlaybackLogger.event("vinyl_scratch_error", "error" to (e.message ?: "unknown"))
+            }
+            onPickSong(picked)
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .onPreviewKeyEvent { event ->
+                if (scratchTransitioning) return@onPreviewKeyEvent true
                 val keyCode = event.nativeKeyEvent.keyCode
                 if (searchOpen) {
                     if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -330,27 +384,11 @@ fun FillerPlayerScreen(
                         else -> false
                     }
                 } else {
-                    if (!isStartScreen &&
-                        keyCode == KeyEvent.KEYCODE_DPAD_CENTER &&
-                        event.type == KeyEventType.KeyUp
-                    ) {
-                        return@onPreviewKeyEvent true
-                    }
                     if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     when (keyCode) {
                         KeyEvent.KEYCODE_BACK -> {
                             onBack()
                             true
-                        }
-                        KeyEvent.KEYCODE_DPAD_CENTER -> {
-                            if (isStartScreen) {
-                                false
-                            } else {
-                                if (event.nativeKeyEvent.repeatCount == 0) {
-                                    searchOpen = true
-                                }
-                                true
-                            }
                         }
                         KeyEvent.KEYCODE_PROG_BLUE,
                         KeyEvent.KEYCODE_SEARCH,
@@ -365,7 +403,7 @@ fun FillerPlayerScreen(
                 }
             }
             .focusRequester(rootFocusRequester)
-            .focusable(enabled = !searchOpen && !isStartScreen),
+            .focusable(enabled = scratchTransitioning),
     ) {
         // Video surface
         AndroidView(
@@ -399,7 +437,7 @@ fun FillerPlayerScreen(
 
         // Pick-next-song prompt
         AnimatedVisibility(
-            visible = !searchOpen,
+            visible = !searchOpen && !scratchTransitioning,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
@@ -439,15 +477,17 @@ fun FillerPlayerScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(
                         onClick = { searchOpen = true },
-                        modifier = if (isStartScreen) {
-                            Modifier.focusRequester(promptFocusRequester)
-                        } else {
-                            Modifier
-                        },
+                        modifier = Modifier.focusRequester(promptFocusRequester),
                     ) {
                         Text("Search for a song")
                     }
-                    if (isStartScreen) {
+                    Button(onClick = { beginScratchTransition(currentFillerSong) }) {
+                        Text("Sing this song")
+                    }
+                }
+                if (isStartScreen) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         onLibraryClick?.let { openLibrary ->
                             Button(onClick = openLibrary) {
                                 Text("Browse library")
@@ -465,7 +505,7 @@ fun FillerPlayerScreen(
                     text = if (isStartScreen) {
                         "Use the D-pad to choose • OK or Search finds a song • Back opens the library"
                     } else {
-                        "Press OK or Search to find a song • Back returns to the library"
+                        "Use the D-pad to choose • Search finds a song • Back returns to the library"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.7f),
@@ -484,7 +524,7 @@ fun FillerPlayerScreen(
                 onQueueSong = { picked ->
                     searchOpen = false
                     keyboardController?.hide()
-                    onPickSong(picked)
+                    beginScratchTransition(picked)
                 },
                 onRemoveQueued = {},
                 onClearQueue = {},

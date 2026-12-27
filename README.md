@@ -107,8 +107,10 @@ next queued song starts automatically when the current song ends.
 
 If the queue is empty when a song ends and a filler song is configured, filler
 mode plays random 30-second fragments of the filler song, crossfading between
-different fragments. An overlay prompts you to pick the next song: press OK or
-Search to choose one (it starts immediately), or Back to return to the library.
+different fragments. An overlay prompts you to pick the next song: search for a
+song, or choose **Sing this song** to start the currently playing filler song.
+Picking a song from filler plays a DJ vinyl scratch/spin-down transition before
+restarting the chosen song from the beginning. Back returns to the library.
 
 The on-screen HUD shows the current pitch, vocal level, lyrics mode, and queue
 size, then hides after a few seconds.

@@ -78,7 +78,8 @@ The app expects the karaoke backend on the configured base URL:
   seamless variant switching, drift correction, native lyric overlay
 - `ui/FillerPlayerScreen.kt` — queue-empty filler mode: random 30-second
   fragments with audio crossfades, either from one configured song or a random
-  song per clip, plus a pick-next-song overlay/search
+  song per clip, plus a pick-next-song overlay/search and vinyl-scratch
+  handoff into singing
 - `ui/PlayerSearchPanel.kt` — right-side 1/3-width search and queue overlay
   shown during playback
 - `ui/SongSearch.kt` — song/artist search matching and shared search field
@@ -90,6 +91,9 @@ The app expects the karaoke backend on the configured base URL:
 - `data/KaraokeApi.kt` — Retrofit interface and stream URL helpers
 - `data/Song.kt` — API models
 - `util/PlaybackLogger.kt` — structured playback diagnostics
+- `util/TransitionChimes.kt` — synthesized bar-chime SFX for sparkle transitions
+- `util/VinylScratch.kt` — synthesized DJ vinyl scratch/spin-down SFX for
+  filler-to-song handoffs
 
 `PlayerScreen` keeps video muted and drives audio separately. It preloads the
 next audio variant, crossfades at a future playback position, and nudges video
