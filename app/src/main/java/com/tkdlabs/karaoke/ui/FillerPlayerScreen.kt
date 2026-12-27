@@ -9,21 +9,27 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackParameters
@@ -32,6 +38,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Button
+import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -39,6 +46,9 @@ import com.tkdlabs.karaoke.data.KaraokeApi
 import com.tkdlabs.karaoke.data.Settings
 import com.tkdlabs.karaoke.data.Song
 import com.tkdlabs.karaoke.data.TransitionConfig
+import com.tkdlabs.karaoke.ui.theme.LocalKaraokeSkin
+import com.tkdlabs.karaoke.ui.theme.SkinArtwork
+import com.tkdlabs.karaoke.ui.theme.SkinChip
 import com.tkdlabs.karaoke.util.PlaybackLogger
 import com.tkdlabs.karaoke.util.VinylScratch
 import kotlinx.coroutines.CancellationException
@@ -129,6 +139,7 @@ fun FillerPlayerScreen(
     val context = LocalContext.current
     val view = LocalView.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val skin = LocalKaraokeSkin.current
     val scope = rememberCoroutineScope()
 
     var searchOpen by remember { mutableStateOf(false) }
@@ -458,6 +469,56 @@ fun FillerPlayerScreen(
             }
         }
 
+        // Filler-mode badge — top-left HUD
+        AnimatedVisibility(
+            visible = !searchOpen && !scratchTransitioning,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(24.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .clip(skin.cardShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                skin.surface.copy(alpha = 0.90f),
+                                skin.backgroundTop.copy(alpha = 0.86f),
+                            ),
+                        ),
+                    )
+                    .border(
+                        width = 1.5.dp,
+                        brush = Brush.linearGradient(
+                            listOf(
+                                skin.primary.copy(alpha = 0.85f),
+                                skin.secondary.copy(alpha = 0.65f),
+                            ),
+                        ),
+                        shape = skin.cardShape,
+                    )
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SkinArtwork(skin = skin, modifier = Modifier.size(42.dp))
+                Column {
+                    SkinChip(text = "FILLER MODE", color = skin.accent, skin = skin)
+                    Spacer(modifier = Modifier.height(5.dp))
+                    Text(
+                        text = currentFillerSong.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = skin.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 420.dp),
+                    )
+                }
+            }
+        }
+
         // Pick-next-song prompt
         AnimatedVisibility(
             visible = !searchOpen && !scratchTransitioning,
@@ -465,46 +526,86 @@ fun FillerPlayerScreen(
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(40.dp),
+                .padding(36.dp),
         ) {
             Column(
                 modifier = Modifier
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = 760.dp)
+                    .clip(skin.cardShape)
                     .background(
-                        color = Color.Black.copy(alpha = 0.72f),
-                        shape = RoundedCornerShape(24.dp),
+                        Brush.verticalGradient(
+                            listOf(
+                                skin.surface.copy(alpha = 0.95f),
+                                skin.backgroundBottom.copy(alpha = 0.92f),
+                            ),
+                        ),
                     )
-                    .padding(horizontal = 40.dp, vertical = 28.dp),
+                    .border(
+                        width = 2.dp,
+                        brush = Brush.horizontalGradient(
+                            listOf(skin.primary, skin.secondary, skin.accent),
+                        ),
+                        shape = skin.cardShape,
+                    )
+                    .padding(horizontal = 32.dp, vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    SkinArtwork(skin = skin, modifier = Modifier.size(58.dp))
+                    Column {
+                        SkinChip(
+                            text = if (isStartScreen) "PARTY READY" else "INTERMISSION",
+                            color = skin.accent,
+                            skin = skin,
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Pick your next song",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = skin.onSurface,
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = if (isStartScreen) "Ready when you are" else "Queue is empty",
+                    text = "NOW PLAYING FILLER",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        letterSpacing = 1.5.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = skin.onSurfaceMuted,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = currentFillerSong.title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = Color(0xFFFFD700),
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Pick your next song",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = Color.White,
+                    color = skin.secondary,
                     textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Now playing filler: ${currentFillerSong.title}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.75f),
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(18.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(
                         onClick = { searchOpen = true },
+                        colors = ButtonDefaults.colors(
+                            containerColor = skin.secondary,
+                            contentColor = skin.onSecondary,
+                        ),
                         modifier = Modifier.focusRequester(promptFocusRequester),
                     ) {
                         Text("Search for a song")
                     }
-                    Button(onClick = { beginScratchTransition(currentFillerSong) }) {
+                    Button(
+                        onClick = { beginScratchTransition(currentFillerSong) },
+                        colors = ButtonDefaults.colors(
+                            containerColor = skin.primary,
+                            contentColor = skin.onPrimary,
+                        ),
+                    ) {
                         Text("Sing this song")
                     }
                 }
@@ -512,12 +613,24 @@ fun FillerPlayerScreen(
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         onLibraryClick?.let { openLibrary ->
-                            Button(onClick = openLibrary) {
+                            Button(
+                                onClick = openLibrary,
+                                colors = ButtonDefaults.colors(
+                                    containerColor = skin.primaryContainer,
+                                    contentColor = skin.onPrimaryContainer,
+                                ),
+                            ) {
                                 Text("Browse library")
                             }
                         }
                         onSettingsClick?.let { openSettings ->
-                            Button(onClick = openSettings) {
+                            Button(
+                                onClick = openSettings,
+                                colors = ButtonDefaults.colors(
+                                    containerColor = skin.surfaceElevated,
+                                    contentColor = skin.onSurface,
+                                ),
+                            ) {
                                 Text("Settings")
                             }
                         }
@@ -531,7 +644,7 @@ fun FillerPlayerScreen(
                         "Use the D-pad to choose • Search finds a song • Back returns to the library"
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.7f),
+                    color = skin.onSurfaceMuted,
                     textAlign = TextAlign.Center,
                 )
             }

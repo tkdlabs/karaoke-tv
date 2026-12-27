@@ -21,6 +21,8 @@ import com.tkdlabs.karaoke.ui.SongsState
 import com.tkdlabs.karaoke.ui.StartScreen
 import com.tkdlabs.karaoke.ui.TransitionOverlay
 import com.tkdlabs.karaoke.ui.theme.KaraokeTheme
+import com.tkdlabs.karaoke.ui.theme.SkinBackdrop
+import com.tkdlabs.karaoke.ui.theme.SkinCatalog
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.CancellationException
@@ -34,7 +36,9 @@ class MainActivity : ComponentActivity() {
         val settings = Settings(applicationContext)
 
         setContent {
-            KaraokeTheme {
+            val skinId by settings.skinId.collectAsState(initial = Settings.DEFAULT_SKIN_ID)
+            val skin = remember(skinId) { SkinCatalog.byId(skinId) }
+            KaraokeTheme(skin) {
                 val navController = rememberNavController()
                 val storedUrl by settings.backendUrl.collectAsState(initial = Settings.DEFAULT_URL)
                 val baseUrl = remember(storedUrl) { Settings.normalizeBackendUrl(storedUrl) }
@@ -117,6 +121,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Box(modifier = Modifier.fillMaxSize()) {
+                    SkinBackdrop(modifier = Modifier.fillMaxSize())
                     NavHost(navController = navController, startDestination = "home") {
                         composable("home") {
                             StartScreen(
@@ -280,6 +285,7 @@ class MainActivity : ComponentActivity() {
                         composable("settings") {
                             SettingsScreen(
                                 currentUrl = baseUrl ?: "",
+                                currentSkinId = skinId,
                                 currentVocalIndex = defaultVocalIndex,
                                 currentLyricsMode = defaultLyricsMode,
                                 currentLyricsSource = defaultLyricsSource,
@@ -289,6 +295,9 @@ class MainActivity : ComponentActivity() {
                                 currentStartCountdownSeconds = startCountdownSeconds,
                                 onSaveUrl = { newUrl ->
                                     scope.launch { settings.setBackendUrl(newUrl) }
+                                },
+                                onSaveSkinId = { newSkinId ->
+                                    scope.launch { settings.setSkinId(newSkinId) }
                                 },
                                 onSaveVocalIndex = { index ->
                                     scope.launch { settings.setDefaultVocalIndex(index) }

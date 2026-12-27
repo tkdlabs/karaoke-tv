@@ -3,6 +3,7 @@ package com.tkdlabs.karaoke.ui
 import android.view.KeyEvent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -15,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.ContentScale
@@ -27,6 +29,9 @@ import androidx.tv.material3.*
 import coil.compose.AsyncImage
 import com.tkdlabs.karaoke.data.KaraokeApi
 import com.tkdlabs.karaoke.data.Song
+import com.tkdlabs.karaoke.ui.theme.LocalKaraokeSkin
+import com.tkdlabs.karaoke.ui.theme.SkinArtwork
+import com.tkdlabs.karaoke.ui.theme.SkinChip
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -49,6 +54,11 @@ fun PlayerSearchPanel(
     allowCurrentSelection: Boolean = false,
 ) {
     var query by remember { mutableStateOf("") }
+    val skin = LocalKaraokeSkin.current
+    val panelShape = RoundedCornerShape(
+        topStart = skin.cornerRadius,
+        bottomStart = skin.cornerRadius,
+    )
     val results = remember(songs, query) { filterSongsByQuery(songs, query) }
     val queuedIds = remember(queue) { queue.map { it.id }.toSet() }
     val clearFocusRequester = remember { FocusRequester() }
@@ -57,9 +67,21 @@ fun PlayerSearchPanel(
         modifier = modifier
             .fillMaxHeight()
             .fillMaxWidth(1f / 3f)
+            .clip(panelShape)
             .background(
-                color = Color.Black.copy(alpha = 0.9f),
-                shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp),
+                brush = Brush.verticalGradient(
+                    listOf(
+                        skin.surface.copy(alpha = 0.97f),
+                        skin.backgroundBottom.copy(alpha = 0.96f),
+                    ),
+                ),
+            )
+            .border(
+                width = 2.dp,
+                brush = Brush.verticalGradient(
+                    listOf(skin.primary.copy(alpha = 0.85f), skin.secondary.copy(alpha = 0.65f)),
+                ),
+                shape = panelShape,
             )
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown &&
@@ -78,15 +100,24 @@ fun PlayerSearchPanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
-            )
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SkinArtwork(skin = skin, modifier = Modifier.size(30.dp))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = skin.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
                 text = "Back to close",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.7f),
+                color = skin.onSurfaceMuted,
             )
         }
         Spacer(modifier = Modifier.height(8.dp))
@@ -100,7 +131,7 @@ fun PlayerSearchPanel(
         Text(
             text = "Results (${results.size})",
             style = MaterialTheme.typography.labelLarge,
-            color = Color.White.copy(alpha = 0.8f),
+            color = skin.secondary,
         )
         Spacer(modifier = Modifier.height(4.dp))
         if (results.isEmpty()) {
@@ -111,7 +142,7 @@ fun PlayerSearchPanel(
                 Text(
                     text = if (query.isBlank()) "No songs available" else "No matches",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.7f),
+                    color = skin.onSurfaceMuted,
                 )
             }
         } else {
@@ -146,7 +177,7 @@ fun PlayerSearchPanel(
                 Text(
                     text = "Queue (${queue.size})",
                     style = MaterialTheme.typography.labelLarge,
-                    color = Color.White.copy(alpha = 0.8f),
+                    color = skin.secondary,
                     modifier = Modifier.weight(1f),
                 )
                 onSkipNext?.let { skip ->
@@ -176,7 +207,7 @@ fun PlayerSearchPanel(
                 Text(
                     text = emptyQueueText,
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.7f),
+                    color = skin.onSurfaceMuted,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
             } else {
@@ -216,12 +247,17 @@ private fun SearchResultCard(
     pickLabel: String,
     onClick: () -> Unit,
 ) {
+    val skin = LocalKaraokeSkin.current
     Card(
         onClick = onClick,
         border = CardDefaults.border(
             focusedBorder = Border(
-                border = BorderStroke(2.dp, Color.White),
+                border = BorderStroke(2.dp, skin.focusRing),
             ),
+        ),
+        colors = CardDefaults.colors(
+            containerColor = skin.surfaceElevated.copy(alpha = 0.88f),
+            contentColor = skin.onSurface,
         ),
     ) {
         Row(
@@ -235,13 +271,14 @@ private fun SearchResultCard(
                 modifier = Modifier
                     .width(64.dp)
                     .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(4.dp)),
+                    .clip(RoundedCornerShape(6.dp)),
                 contentScale = ContentScale.Crop,
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = song.title,
                     style = MaterialTheme.typography.titleSmall,
+                    color = skin.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -249,25 +286,32 @@ private fun SearchResultCard(
                     Text(
                         text = artist,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = skin.onSurfaceMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            Text(
-                text = when {
-                    isCurrent -> "Playing"
-                    isQueued -> "Queued ✓"
-                    else -> pickLabel
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = when {
-                    isCurrent -> Color(0xFFFFD700)
-                    isQueued -> Color(0xFF7CFC9A)
-                    else -> MaterialTheme.colorScheme.primary
-                },
-                maxLines = 1,
+            val badgeText: String
+            val badgeColor: Color
+            when {
+                isCurrent -> {
+                    badgeText = "PLAYING"
+                    badgeColor = skin.accent
+                }
+                isQueued -> {
+                    badgeText = "QUEUED ✓"
+                    badgeColor = skin.success
+                }
+                else -> {
+                    badgeText = pickLabel.uppercase()
+                    badgeColor = skin.primary
+                }
+            }
+            SkinChip(
+                text = badgeText,
+                color = badgeColor,
+                skin = skin,
             )
         }
     }
@@ -280,12 +324,17 @@ private fun QueueRow(
     song: Song,
     onRemove: () -> Unit,
 ) {
+    val skin = LocalKaraokeSkin.current
     Card(
         onClick = onRemove,
         border = CardDefaults.border(
             focusedBorder = Border(
-                border = BorderStroke(2.dp, Color.White),
+                border = BorderStroke(2.dp, skin.focusRing),
             ),
+        ),
+        colors = CardDefaults.colors(
+            containerColor = skin.surface.copy(alpha = 0.86f),
+            contentColor = skin.onSurface,
         ),
     ) {
         Row(
@@ -293,15 +342,16 @@ private fun QueueRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
+            SkinChip(
                 text = position.toString(),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = skin.secondary,
+                skin = skin,
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = song.title,
                     style = MaterialTheme.typography.bodyMedium,
+                    color = skin.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -309,17 +359,16 @@ private fun QueueRow(
                     Text(
                         text = artist,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = skin.onSurfaceMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            Text(
-                text = "Remove",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.error,
-                maxLines = 1,
+            SkinChip(
+                text = "REMOVE",
+                color = skin.danger,
+                skin = skin,
             )
         }
     }

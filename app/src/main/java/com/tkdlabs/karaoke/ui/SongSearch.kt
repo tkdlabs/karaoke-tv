@@ -25,6 +25,7 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import com.tkdlabs.karaoke.data.Song
+import com.tkdlabs.karaoke.ui.theme.LocalKaraokeSkin
 
 private val WHITESPACE = Regex("\\s+")
 
@@ -51,18 +52,19 @@ fun SongSearchField(
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
+    val skin = LocalKaraokeSkin.current
     val defaultFocusRequester = remember { FocusRequester() }
     val fieldFocusRequester = focusRequester ?: defaultFocusRequester
     val colors = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = MaterialTheme.colorScheme.onSurface,
-        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-        cursorColor = MaterialTheme.colorScheme.primary,
-        focusedBorderColor = MaterialTheme.colorScheme.primary,
-        unfocusedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        focusedContainerColor = Color.Transparent,
-        unfocusedContainerColor = Color.Transparent,
-        focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        focusedTextColor = skin.onSurface,
+        unfocusedTextColor = skin.onSurface,
+        cursorColor = skin.primary,
+        focusedBorderColor = skin.primary,
+        unfocusedBorderColor = skin.onSurfaceMuted.copy(alpha = 0.55f),
+        focusedContainerColor = skin.surfaceElevated.copy(alpha = 0.80f),
+        unfocusedContainerColor = skin.surface.copy(alpha = 0.70f),
+        focusedPlaceholderColor = skin.onSurfaceMuted,
+        unfocusedPlaceholderColor = skin.onSurfaceMuted,
     )
 
     Row(
@@ -101,8 +103,10 @@ fun SongSearchField(
                 Text(
                     text = placeholder,
                     style = MaterialTheme.typography.bodyMedium,
+                    color = skin.onSurfaceMuted,
                 )
             },
+            shape = skin.chipShape,
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { keyboardController?.hide() }),

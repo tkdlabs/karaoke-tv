@@ -2,10 +2,12 @@ package com.tkdlabs.karaoke.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
@@ -19,6 +21,10 @@ import androidx.tv.material3.*
 import coil.compose.AsyncImage
 import com.tkdlabs.karaoke.data.KaraokeApi
 import com.tkdlabs.karaoke.data.Song
+import com.tkdlabs.karaoke.ui.theme.LocalKaraokeSkin
+import com.tkdlabs.karaoke.ui.theme.SkinArtwork
+import com.tkdlabs.karaoke.ui.theme.SkinChip
+import com.tkdlabs.karaoke.ui.theme.SkinPanel
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -30,6 +36,7 @@ fun SongGridScreen(
   onRetry: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
+  val skin = LocalKaraokeSkin.current
   var query by rememberSaveable { mutableStateOf("") }
 
   Column(modifier = modifier.fillMaxSize().padding(24.dp)) {
@@ -38,11 +45,25 @@ fun SongGridScreen(
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Text(
-        text = "Karaoke TV",
-        style = MaterialTheme.typography.headlineLarge,
-        color = MaterialTheme.colorScheme.onSurface,
-      )
+      Row(
+        modifier = Modifier.weight(1f),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+      ) {
+        SkinArtwork(skin = skin, modifier = Modifier.size(56.dp))
+        Column {
+          Text(
+            text = "Karaoke TV",
+            style = MaterialTheme.typography.headlineLarge,
+            color = skin.onSurface,
+          )
+          Text(
+            text = "${skin.name} • ${skin.tagline}",
+            style = MaterialTheme.typography.bodyMedium,
+            color = skin.secondary,
+          )
+        }
+      }
       Button(onClick = { onSettingsClick() }) {
         Text("Settings")
       }
@@ -96,25 +117,31 @@ fun SongGridScreen(
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun SetupScreen(onSettingsClick: () -> Unit) {
+  val skin = LocalKaraokeSkin.current
   Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-      Text(text = "🎤", fontSize = 80.sp)
-      Spacer(modifier = Modifier.height(24.dp))
-      Text(
-        text = "Welcome to Karaoke TV",
-        style = MaterialTheme.typography.headlineMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-      )
-      Spacer(modifier = Modifier.height(8.dp))
-      Text(
-        text = "Connect to your karaoke backend to get started.",
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-      )
-      Spacer(modifier = Modifier.height(24.dp))
-      Button(onClick = onSettingsClick) {
-        Text("Open Settings")
+    SkinPanel(modifier = Modifier.widthIn(max = 620.dp)) {
+      Column(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+      ) {
+        SkinArtwork(skin = skin, modifier = Modifier.size(110.dp))
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+          text = "Welcome to Karaoke TV",
+          style = MaterialTheme.typography.headlineMedium,
+          color = skin.onSurface,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+          text = "Connect to your karaoke backend to get started.",
+          style = MaterialTheme.typography.bodyLarge,
+          color = skin.onSurfaceMuted,
+          textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(24.dp))
+        Button(onClick = onSettingsClick) {
+          Text("Open Settings")
+        }
       }
     }
   }
@@ -123,20 +150,21 @@ private fun SetupScreen(onSettingsClick: () -> Unit) {
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun LoadingScreen() {
+  val skin = LocalKaraokeSkin.current
   Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-      Text(text = "🎤", fontSize = 80.sp)
-      Spacer(modifier = Modifier.height(24.dp))
+      SkinArtwork(skin = skin, modifier = Modifier.size(96.dp))
+      Spacer(modifier = Modifier.height(16.dp))
       Text(
         text = "Loading songs…",
         style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onSurface,
+        color = skin.onSurface,
       )
       Spacer(modifier = Modifier.height(8.dp))
       Text(
         text = "♩ ♪ ♫ ♬",
         fontSize = 28.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = skin.secondary,
       )
     }
   }
@@ -150,26 +178,27 @@ private fun ErrorScreen(
   onRetry: () -> Unit,
   onSettingsClick: () -> Unit,
 ) {
+  val skin = LocalKaraokeSkin.current
   Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-      Text(text = "😶", fontSize = 80.sp)
-      Spacer(modifier = Modifier.height(24.dp))
+      SkinArtwork(skin = skin, modifier = Modifier.size(96.dp))
+      Spacer(modifier = Modifier.height(16.dp))
       Text(
         text = "Could not reach server",
         style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onSurface,
+        color = skin.onSurface,
       )
       Spacer(modifier = Modifier.height(8.dp))
       Text(
         text = baseUrl,
         style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = skin.onSurfaceMuted,
       )
       Spacer(modifier = Modifier.height(8.dp))
       Text(
         text = message,
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = skin.onSurfaceMuted,
         textAlign = TextAlign.Center,
         modifier = Modifier.widthIn(max = 600.dp),
       )
@@ -189,10 +218,11 @@ private fun ErrorScreen(
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun EmptyScreen() {
+  val skin = LocalKaraokeSkin.current
   Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
     Text(
       text = "No songs found",
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      color = skin.onSurfaceMuted,
     )
   }
 }
@@ -200,11 +230,12 @@ private fun EmptyScreen() {
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun NoMatchesScreen(query: String) {
+  val skin = LocalKaraokeSkin.current
   Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
     Text(
       text = "No songs match “${query.trim()}”",
       style = MaterialTheme.typography.bodyLarge,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      color = skin.onSurfaceMuted,
       textAlign = TextAlign.Center,
     )
   }
@@ -217,27 +248,46 @@ private fun SongCard(
   baseUrl: String,
   onClick: () -> Unit,
 ) {
+  val skin = LocalKaraokeSkin.current
   Card(
     onClick = onClick,
     border = CardDefaults.border(
       focusedBorder = Border(
-        border = BorderStroke(2.dp, Color.White),
+        border = BorderStroke(3.dp, skin.focusRing),
       ),
+    ),
+    colors = CardDefaults.colors(
+      containerColor = skin.surface.copy(alpha = 0.94f),
+      contentColor = skin.onSurface,
     ),
   ) {
     Column {
-      AsyncImage(
-        model = KaraokeApi.thumbnailUrl(baseUrl, song.id),
-        contentDescription = song.title,
-        modifier = Modifier
-          .fillMaxWidth()
-          .aspectRatio(16f / 9f),
-        contentScale = ContentScale.Crop,
-      )
-      Column(modifier = Modifier.padding(8.dp)) {
+      Box {
+        AsyncImage(
+          model = KaraokeApi.thumbnailUrl(baseUrl, song.id),
+          contentDescription = song.title,
+          modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(16f / 9f),
+          contentScale = ContentScale.Crop,
+        )
+        Box(
+          modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .padding(8.dp),
+        ) {
+          SkinChip(
+            text = song.durationFormatted,
+            color = skin.accent,
+            skin = skin,
+          )
+        }
+      }
+      Column(modifier = Modifier.padding(10.dp)) {
         Text(
           text = song.title,
           style = MaterialTheme.typography.titleSmall,
+          color = skin.onSurface,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
@@ -245,16 +295,11 @@ private fun SongCard(
           Text(
             text = it,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = skin.onSurfaceMuted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
         }
-        Text(
-          text = song.durationFormatted,
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
       }
     }
   }

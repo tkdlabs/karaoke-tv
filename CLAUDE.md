@@ -83,11 +83,18 @@ The app expects the karaoke backend on the configured base URL:
 - `ui/PlayerSearchPanel.kt` — right-side 1/3-width search and queue overlay
   shown during playback
 - `ui/SongSearch.kt` — song/artist search matching and shared search field
-- `ui/TransitionOverlay.kt` — sparks + fade playback transition overlay used for
-  queued song changes and filler clip boundaries
-- `ui/SettingsScreen.kt` — backend URL, default vocal level, lyrics defaults,
-  filler song picker
-- `data/Settings.kt` — DataStore preferences and URL normalization
+- `ui/TransitionOverlay.kt` — skin-colored sparks + fade playback transition
+  overlay used for queued song changes and filler clip boundaries, plus the
+  song-start countdown ring
+- `ui/SettingsScreen.kt` — skinned settings screen: backend URL, app skin
+  picker, default vocal level, lyrics defaults, countdown, filler song picker
+- `data/Settings.kt` — DataStore preferences, skin selection and URL
+  normalization
+- `ui/theme/Skin.kt` — skin palettes/artwork catalog and `LocalKaraokeSkin`
+- `ui/theme/SkinComponents.kt` — skin backdrop drawings, artwork, panels and
+  chips
+- `ui/theme/Theme.kt` — maps the active skin palette into the TV Material theme
+- `res/drawable/skin_art_*.xml` — custom vector artwork per skin
 - `data/KaraokeApi.kt` — Retrofit interface and stream URL helpers
 - `data/Song.kt` — API models
 - `util/PlaybackLogger.kt` — structured playback diagnostics

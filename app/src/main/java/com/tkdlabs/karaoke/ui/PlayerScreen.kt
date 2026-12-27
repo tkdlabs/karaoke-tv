@@ -8,11 +8,15 @@ import androidx.annotation.OptIn
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -43,6 +47,9 @@ import com.tkdlabs.karaoke.data.KaraokeApi
 import com.tkdlabs.karaoke.data.LyricsLine
 import com.tkdlabs.karaoke.data.Settings
 import com.tkdlabs.karaoke.data.Song
+import com.tkdlabs.karaoke.ui.theme.LocalKaraokeSkin
+import com.tkdlabs.karaoke.ui.theme.SkinArtwork
+import com.tkdlabs.karaoke.ui.theme.SkinChip
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -77,6 +84,7 @@ fun PlayerScreen(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
+    val skin = LocalKaraokeSkin.current
     val scope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
     val currentOnSongEnded = rememberUpdatedState(onSongEnded)
@@ -561,45 +569,73 @@ fun PlayerScreen(
             Column(
                 modifier = Modifier
                     .padding(24.dp)
-                    .background(Color.Black.copy(alpha = 0.6f))
+                    .clip(skin.cardShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                skin.surface.copy(alpha = 0.90f),
+                                skin.backgroundTop.copy(alpha = 0.86f),
+                            ),
+                        ),
+                    )
+                    .border(
+                        width = 1.5.dp,
+                        brush = Brush.linearGradient(
+                            listOf(
+                                skin.primary.copy(alpha = 0.85f),
+                                skin.secondary.copy(alpha = 0.65f),
+                                skin.accent.copy(alpha = 0.55f),
+                            ),
+                        ),
+                        shape = skin.cardShape,
+                    )
                     .padding(16.dp),
             ) {
-                Text(
-                    text = song.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White,
-                )
+                SkinChip(text = "NOW SINGING", color = skin.accent, skin = skin)
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Pitch: ${if (pitch >= 0) "+$pitch" else "$pitch"}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White,
-                )
-                Text(
-                    text = "Vocal: ${vocal.label}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White,
-                )
-                if (!nativeLyrics && song.hasOverlay) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    SkinArtwork(skin = skin, modifier = Modifier.size(40.dp))
                     Text(
-                        text = "Lyrics: ${lyricsMode.label}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White,
+                        text = song.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = skin.onSurface,
                     )
                 }
-                if (nativeLyrics) {
-                    Text(
-                        text = "Lyrics: Native",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White,
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SkinChip(
+                        text = "PITCH ${if (pitch >= 0) "+$pitch" else "$pitch"}",
+                        color = skin.primary,
+                        skin = skin,
+                    )
+                    SkinChip(
+                        text = "VOCAL ${vocal.label.uppercase()}",
+                        color = skin.secondary,
+                        skin = skin,
                     )
                 }
-                if (queue.isNotEmpty()) {
-                    Text(
-                        text = "Queue: ${queue.size}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White,
-                    )
+                val lyricsLabel = when {
+                    nativeLyrics -> "LYRICS NATIVE"
+                    song.hasOverlay -> "LYRICS ${lyricsMode.label.uppercase()}"
+                    else -> null
+                }
+                if (lyricsLabel != null || queue.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        lyricsLabel?.let {
+                            SkinChip(text = it, color = skin.accent, skin = skin)
+                        }
+                        if (queue.isNotEmpty()) {
+                            SkinChip(
+                                text = "QUEUE ${queue.size}",
+                                color = skin.success,
+                                skin = skin,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -614,19 +650,33 @@ fun PlayerScreen(
             Row(
                 modifier = Modifier
                     .padding(24.dp)
-                    .background(Color.Black.copy(alpha = 0.6f))
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    .clip(skin.chipShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                skin.surface.copy(alpha = 0.88f),
+                                skin.backgroundTop.copy(alpha = 0.84f),
+                            ),
+                        ),
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = skin.primary.copy(alpha = 0.45f),
+                        shape = skin.chipShape,
+                    )
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("↑↓ Pitch", color = Color.White, style = MaterialTheme.typography.bodySmall)
-                Text("←→ Vocal", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                SkinChip("↑↓ PITCH", color = skin.primary, skin = skin)
+                SkinChip("←→ VOCAL", color = skin.secondary, skin = skin)
                 if (!nativeLyrics && song.hasOverlay) {
-                    Text("OK Lyrics", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                    SkinChip("OK LYRICS", color = skin.accent, skin = skin)
                 }
                 if (queue.isNotEmpty()) {
-                    Text("N Skip", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                    SkinChip("N SKIP", color = skin.success, skin = skin)
                 }
-                Text("Hold OK Search", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                SkinChip("HOLD OK SEARCH", color = skin.onSurfaceMuted, skin = skin)
             }
         }
 
@@ -685,21 +735,35 @@ private fun playbackStateListener(name: String, player: ExoPlayer) = object : Pl
 @kotlin.OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 internal fun GeneratedIntroOverlay(modifier: Modifier = Modifier) {
+    val skin = LocalKaraokeSkin.current
     Column(
         modifier = modifier
-            .background(Color.Black.copy(alpha = 0.65f))
+            .clip(skin.cardShape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        skin.surface.copy(alpha = 0.88f),
+                        skin.backgroundBottom.copy(alpha = 0.86f),
+                    ),
+                ),
+            )
+            .border(
+                width = 2.dp,
+                brush = Brush.linearGradient(listOf(skin.primary, skin.secondary)),
+                shape = skin.cardShape,
+            )
             .padding(horizontal = 40.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = "AI GENERATED",
-            color = Color.White,
+            color = skin.onSurface,
             style = MaterialTheme.typography.headlineLarge.copy(letterSpacing = 6.sp),
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = "Fictional performers",
-            color = Color.White.copy(alpha = 0.85f),
+            color = skin.accent,
             style = MaterialTheme.typography.titleMedium,
         )
     }
@@ -742,16 +806,17 @@ private fun NativeLyricsOverlay(
 @kotlin.OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun LyricsLineBlock(line: LyricsLine, isCurrent: Boolean) {
+    val skin = LocalKaraokeSkin.current
     OutlinedText(
         text = line.text,
-        color = if (isCurrent) Color(0xFFFFD700) else Color.White,
+        color = if (isCurrent) skin.accent else skin.onSurface,
         style = MaterialTheme.typography.headlineMedium,
     )
     line.romanized?.let { romanized ->
         Spacer(modifier = Modifier.height(4.dp))
         OutlinedText(
             text = romanized,
-            color = if (isCurrent) Color(0xFF00FFFF) else Color.White,
+            color = if (isCurrent) skin.secondary else skin.onSurfaceMuted,
             style = MaterialTheme.typography.titleMedium,
         )
     }

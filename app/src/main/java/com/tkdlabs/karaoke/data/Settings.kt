@@ -16,6 +16,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 
 class Settings(private val context: Context) {
     private val backendUrlKey = stringPreferencesKey("backend_url")
+    private val skinIdKey = stringPreferencesKey("skin_id")
     private val defaultVocalIndexKey = intPreferencesKey("default_vocal_index")
     private val defaultLyricsModeKey = intPreferencesKey("default_lyrics_mode")
     private val lyricsSourceKey = intPreferencesKey("lyrics_source")
@@ -30,6 +31,10 @@ class Settings(private val context: Context) {
 
     val backendUrl: Flow<String> = context.dataStore.data.map { prefs ->
         prefs[backendUrlKey] ?: DEFAULT_URL
+    }
+
+    val skinId: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[skinIdKey]?.takeIf { it in SKIN_IDS } ?: DEFAULT_SKIN_ID
     }
 
     val defaultVocalIndex: Flow<Int> = context.dataStore.data.map { prefs ->
@@ -74,6 +79,12 @@ class Settings(private val context: Context) {
 
     suspend fun setBackendUrl(url: String) {
         context.dataStore.edit { prefs -> prefs[backendUrlKey] = url }
+    }
+
+    suspend fun setSkinId(skinId: String) {
+        if (skinId in SKIN_IDS) {
+            context.dataStore.edit { prefs -> prefs[skinIdKey] = skinId }
+        }
     }
 
     suspend fun setDefaultVocalIndex(index: Int) {
@@ -133,6 +144,8 @@ class Settings(private val context: Context) {
 
     companion object {
         const val DEFAULT_URL = ""
+        const val DEFAULT_SKIN_ID = "neon"
+        val SKIN_IDS = listOf("neon", "arcade", "disco", "classic")
         const val DEFAULT_VOCAL_INDEX = 1 // Guide
         const val DEFAULT_LYRICS_MODE = 1 // Lyrics (original language)
         const val DEFAULT_LYRICS_SOURCE = 0 // Video overlay

@@ -1,0 +1,48 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="240dp"
+    android:viewportWidth="240"
+    android:viewportHeight="240">
+    <path
+        android:fillColor="#33FF2D95"
+        android:pathData="M120,120m-96,0a96,96 0,1 0,192 0a96,96 0,1 0,-192 0" />
+    <path
+        android:fillColor="#2221E6FF"
+        android:pathData="M120,120m-76,0a76,76 0,1 0,152 0a76,76 0,1 0,-152 0" />
+    <path
+        android:fillColor="#FFFFD94A"
+        android:pathData="M46,34 L52,48 L66,54 L52,60 L46,74 L40,60 L26,54 L40,48 Z" />
+    <path
+        android:fillColor="#FF21E6FF"
+        android:pathData="M196,152 L201,164 L213,169 L201,174 L196,186 L191,174 L179,169 L191,164 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M192,38 L196,48 L206,52 L196,56 L192,66 L188,56 L178,52 L188,48 Z" />
+    <path
+        android:fillColor="#FFFF2D95"
+        android:pathData="M120,54 C98,54 80,72 80,94 L80,114 C80,136 98,154 120,154 C142,154 160,136 160,114 L160,94 C160,72 142,54 120,54 Z" />
+    <path
+        android:strokeColor="#FF21E6FF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M88,94 C106,82 134,82 152,94 M86,112 C106,102 134,102 154,112" />
+    <path
+        android:strokeColor="#FFFFD94A"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M104,66 L104,142 M136,66 L136,142" />
+    <path
+        android:fillColor="#FFFFD94A"
+        android:pathData="M102,154 L138,154 L133,190 L107,190 Z" />
+    <path
+        android:strokeColor="#FFFF2D95"
+        android:strokeWidth="9"
+        android:strokeLineCap="round"
+        android:pathData="M120,190 L120,210 M92,212 L148,212" />
+    <path
+        android:fillColor="#FF21E6FF"
+        android:pathData="M70,196 L78,196 L78,204 L70,204 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M162,192 L168,192 L168,198 L162,198 Z" />
+</vector>

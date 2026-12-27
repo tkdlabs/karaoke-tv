@@ -3,6 +3,7 @@ package com.tkdlabs.karaoke.ui
 import android.view.KeyEvent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,8 +15,10 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -28,11 +31,16 @@ import androidx.tv.material3.*
 import com.tkdlabs.karaoke.data.KaraokeApi
 import com.tkdlabs.karaoke.data.Settings
 import com.tkdlabs.karaoke.data.Song
+import com.tkdlabs.karaoke.ui.theme.KaraokeSkin
+import com.tkdlabs.karaoke.ui.theme.LocalKaraokeSkin
+import com.tkdlabs.karaoke.ui.theme.SkinArtwork
+import com.tkdlabs.karaoke.ui.theme.SkinCatalog
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     currentUrl: String,
+    currentSkinId: String,
     currentVocalIndex: Int,
     currentLyricsMode: Int,
     currentLyricsSource: Int,
@@ -41,6 +49,7 @@ fun SettingsScreen(
     currentShowGeneratedIntro: Boolean,
     currentStartCountdownSeconds: Int,
     onSaveUrl: (String) -> Unit,
+    onSaveSkinId: (String) -> Unit,
     onSaveVocalIndex: (Int) -> Unit,
     onSaveLyricsMode: (Int) -> Unit,
     onSaveLyricsSource: (Int) -> Unit,
@@ -49,6 +58,7 @@ fun SettingsScreen(
     onSaveStartCountdownSeconds: (Int) -> Unit,
     onBack: () -> Unit,
 ) {
+    val skin = LocalKaraokeSkin.current
     var editingUrl by remember { mutableStateOf(false) }
     var draftUrl by remember { mutableStateOf(currentUrl) }
     var urlError by remember { mutableStateOf<String?>(null) }
@@ -85,15 +95,15 @@ fun SettingsScreen(
     }
 
     val urlFieldColors = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = Color.White,
-        unfocusedTextColor = Color.White,
-        cursorColor = MaterialTheme.colorScheme.primary,
-        focusedBorderColor = MaterialTheme.colorScheme.primary,
-        unfocusedBorderColor = Color.White.copy(alpha = 0.4f),
-        focusedContainerColor = Color.Transparent,
-        unfocusedContainerColor = Color.Transparent,
-        focusedPlaceholderColor = Color.White.copy(alpha = 0.6f),
-        unfocusedPlaceholderColor = Color.White.copy(alpha = 0.6f),
+        focusedTextColor = skin.onSurface,
+        unfocusedTextColor = skin.onSurface,
+        cursorColor = skin.primary,
+        focusedBorderColor = skin.primary,
+        unfocusedBorderColor = skin.onSurfaceMuted.copy(alpha = 0.5f),
+        focusedContainerColor = skin.surfaceElevated.copy(alpha = 0.55f),
+        unfocusedContainerColor = skin.surface.copy(alpha = 0.45f),
+        focusedPlaceholderColor = skin.onSurfaceMuted,
+        unfocusedPlaceholderColor = skin.onSurfaceMuted,
     )
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -110,11 +120,24 @@ fun SettingsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "Settings",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = Color.White,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    SkinArtwork(skin = skin, modifier = Modifier.size(56.dp))
+                    Column {
+                        Text(
+                            text = "Settings",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = skin.onSurface,
+                        )
+                        Text(
+                            text = "${skin.name} • ${skin.tagline}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = skin.onSurfaceMuted,
+                        )
+                    }
+                }
                 Button(onClick = { onBack() }) {
                     Text("Back")
                 }
@@ -130,7 +153,7 @@ fun SettingsScreen(
                     onClick = { editingUrl = true },
                     border = CardDefaults.border(
                         focusedBorder = Border(
-                            border = BorderStroke(2.dp, Color.White),
+                            border = BorderStroke(2.dp, skin.focusRing),
                         ),
                     ),
                     modifier = Modifier
@@ -147,7 +170,7 @@ fun SettingsScreen(
                         Text(
                             text = currentUrl.ifBlank { "Not set" },
                             style = MaterialTheme.typography.bodyLarge,
-                            color = Color.White,
+                            color = skin.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
@@ -155,7 +178,28 @@ fun SettingsScreen(
                         Text(
                             text = "Change",
                             style = MaterialTheme.typography.labelLarge,
-                            color = Color.White.copy(alpha = 0.65f),
+                            color = skin.accent,
+                        )
+                    }
+                }
+            }
+
+            // Skin picker
+            SettingsCard {
+                SectionHeader(
+                    title = "App Skin",
+                    description = "Party look for menus, filler mode and in-player overlays",
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    SkinCatalog.skins.forEach { optionSkin ->
+                        SkinOptionCard(
+                            skin = optionSkin,
+                            selected = optionSkin.id == currentSkinId,
+                            onClick = { onSaveSkinId(optionSkin.id) },
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
@@ -293,7 +337,7 @@ fun SettingsScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.75f))
+                    .background(skin.backgroundBottom.copy(alpha = 0.82f))
                     .onPreviewKeyEvent { event ->
                         if (event.type == KeyEventType.KeyDown &&
                             event.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_BACK
@@ -310,22 +354,26 @@ fun SettingsScreen(
                     modifier = Modifier
                         .padding(top = 48.dp)
                         .widthIn(max = 720.dp)
+                        .clip(skin.cardShape)
                         .background(
-                            color = Color(0xFF1E1E24),
-                            shape = RoundedCornerShape(20.dp),
+                            brush = Brush.verticalGradient(
+                                listOf(skin.surfaceElevated, skin.surface),
+                            ),
+                            shape = skin.cardShape,
                         )
+                        .border(2.dp, skin.primary.copy(alpha = 0.8f), skin.cardShape)
                         .padding(horizontal = 28.dp, vertical = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
                         text = "Backend URL",
                         style = MaterialTheme.typography.titleMedium,
-                        color = Color.White,
+                        color = skin.onSurface,
                     )
                     Text(
                         text = "Enter the address of the Karaoke backend, for example http://192.168.1.50:8001",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.65f),
+                        color = skin.onSurfaceMuted,
                     )
                     OutlinedTextField(
                         value = draftUrl,
@@ -337,6 +385,7 @@ fun SettingsScreen(
                             androidx.compose.material3.Text(
                                 text = "http://host:8001",
                                 style = MaterialTheme.typography.bodyMedium,
+                                color = skin.onSurfaceMuted,
                             )
                         },
                         singleLine = true,
@@ -363,13 +412,13 @@ fun SettingsScreen(
                         Text(
                             text = message,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
+                            color = skin.danger,
                         )
                     }
                     Text(
                         text = "Press Done on the keyboard to save • Back to cancel",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.65f),
+                        color = skin.onSurfaceMuted,
                     )
                 }
             }
@@ -382,12 +431,29 @@ fun SettingsScreen(
 private fun SettingsCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val skin = LocalKaraokeSkin.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                color = Color.White.copy(alpha = 0.06f),
-                shape = RoundedCornerShape(16.dp),
+                brush = Brush.verticalGradient(
+                    listOf(
+                        skin.surface.copy(alpha = 0.92f),
+                        skin.backgroundTop.copy(alpha = 0.86f),
+                    ),
+                ),
+                shape = skin.cardShape,
+            )
+            .border(
+                width = 1.5.dp,
+                brush = Brush.linearGradient(
+                    listOf(
+                        skin.primary.copy(alpha = 0.55f),
+                        skin.secondary.copy(alpha = 0.40f),
+                        skin.accent.copy(alpha = 0.35f),
+                    ),
+                ),
+                shape = skin.cardShape,
             )
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -401,17 +467,18 @@ private fun SectionHeader(
     title: String,
     description: String? = null,
 ) {
+    val skin = LocalKaraokeSkin.current
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
-            color = Color.White.copy(alpha = 0.85f),
+            color = skin.onSurface,
         )
         description?.let {
             Text(
                 text = it,
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.65f),
+                color = skin.onSurfaceMuted,
             )
         }
     }
@@ -424,15 +491,19 @@ private fun RowScope.ChoiceButton(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val skin = LocalKaraokeSkin.current
     Button(
         onClick = if (selected) ({}) else onClick,
         colors = if (selected) {
             ButtonDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
+                containerColor = skin.primary,
+                contentColor = skin.onPrimary,
             )
         } else {
-            ButtonDefaults.colors()
+            ButtonDefaults.colors(
+                containerColor = skin.surfaceElevated,
+                contentColor = skin.onSurface,
+            )
         },
         modifier = Modifier.weight(1f),
     ) {
@@ -441,6 +512,79 @@ private fun RowScope.ChoiceButton(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun SkinOptionCard(
+    skin: KaraokeSkin,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        onClick = onClick,
+        border = CardDefaults.border(
+            focusedBorder = Border(
+                border = BorderStroke(3.dp, skin.focusRing),
+            ),
+        ),
+        colors = CardDefaults.colors(
+            containerColor = skin.surface.copy(alpha = 0.96f),
+            contentColor = skin.onSurface,
+        ),
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                skin.backgroundTop,
+                                skin.primary.copy(alpha = 0.88f),
+                                skin.secondary.copy(alpha = 0.88f),
+                            ),
+                        ),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                SkinArtwork(skin = skin, modifier = Modifier.size(44.dp))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = skin.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = skin.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (selected) {
+                    Text(
+                        text = "●",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = skin.accent,
+                    )
+                }
+            }
+            Text(
+                text = skin.tagline,
+                style = MaterialTheme.typography.bodySmall,
+                color = skin.onSurfaceMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

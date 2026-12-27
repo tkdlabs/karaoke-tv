@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.tkdlabs.karaoke.data.TransitionConfig
+import com.tkdlabs.karaoke.ui.theme.LocalKaraokeSkin
+import com.tkdlabs.karaoke.ui.theme.SkinGlowRing
 import com.tkdlabs.karaoke.util.TransitionChimes
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -33,12 +36,7 @@ import kotlin.random.Random
 private const val MAX_READY_WAIT_MS = 10_000
 private val PI_F = Math.PI.toFloat()
 
-private val SparkColors = listOf(
-    Color(0xFFFFD700),
-    Color(0xFFFFA500),
-    Color(0xFFFFF4C2),
-    Color.White,
-)
+private const val SPARK_COLOR_COUNT = 4
 
 private enum class SparkleStyle {
     GOLDEN_WAVE,
@@ -153,7 +151,7 @@ private fun generateWaveScene(seed: Long): SparkleScene.Wave {
             },
             delay = delay,
             lifetime = lifetime.coerceAtLeast(0.25f),
-            colorIndex = random.nextInt(SparkColors.size),
+            colorIndex = random.nextInt(SPARK_COLOR_COUNT),
             twinklePhase = random.nextFloat() * 6.28f,
             soft = random.nextFloat() < 0.10f,
         )
@@ -172,7 +170,7 @@ private fun generateWaveScene(seed: Long): SparkleScene.Wave {
             sizeDp = 6f + random.nextFloat() * 14f,
             delay = delay,
             lifetime = lifetime.coerceAtLeast(0.25f),
-            colorIndex = random.nextInt(SparkColors.size),
+            colorIndex = random.nextInt(SPARK_COLOR_COUNT),
             twinklePhase = random.nextFloat() * 6.28f,
         )
     }
@@ -196,7 +194,7 @@ private fun generateTwinkleScene(seed: Long): SparkleScene.Twinkle {
             },
             delay = delay,
             lifetime = lifetime.coerceAtLeast(0.25f),
-            colorIndex = random.nextInt(SparkColors.size),
+            colorIndex = random.nextInt(SPARK_COLOR_COUNT),
             twinklePhase = random.nextFloat() * 6.28f,
             soft = random.nextFloat() < 0.12f,
         )
@@ -212,7 +210,7 @@ private fun generateTwinkleScene(seed: Long): SparkleScene.Twinkle {
             sizeDp = 5f + random.nextFloat() * 15f,
             delay = delay,
             lifetime = lifetime.coerceAtLeast(0.25f),
-            colorIndex = random.nextInt(SparkColors.size),
+            colorIndex = random.nextInt(SPARK_COLOR_COUNT),
             twinklePhase = random.nextFloat() * 6.28f,
         )
     }
@@ -234,7 +232,7 @@ private fun generateBurstScene(seed: Long): SparkleScene.Burst {
             radiusDp = 1.2f + random.nextFloat() * 2.6f,
             delay = delay,
             lifetime = lifetime,
-            colorIndex = random.nextInt(SparkColors.size),
+            colorIndex = random.nextInt(SPARK_COLOR_COUNT),
             isStar = random.nextFloat() < 0.18f,
         )
     }
@@ -250,7 +248,11 @@ private fun buildStarPath(cx: Float, cy: Float, radius: Float): Path = Path().ap
     close()
 }
 
-private fun DrawScope.drawGlitterParticle(particle: GlitterParticle, progress: Float) {
+private fun DrawScope.drawGlitterParticle(
+    particle: GlitterParticle,
+    progress: Float,
+    colors: List<Color>,
+) {
     val local = (progress - particle.delay) / particle.lifetime
     if (local <= 0f || local >= 1f) return
 
@@ -260,7 +262,7 @@ private fun DrawScope.drawGlitterParticle(particle: GlitterParticle, progress: F
     val x = (particle.x + particle.driftX * local) * size.width
     val y = (particle.y + particle.driftY * local) * size.height
     val radius = particle.radiusDp.dp.toPx() * (0.8f + 0.4f * twinkle)
-    val color = SparkColors[particle.colorIndex]
+    val color = colors[particle.colorIndex % colors.size]
 
     if (particle.soft) {
         drawCircle(
@@ -282,7 +284,11 @@ private fun DrawScope.drawGlitterParticle(particle: GlitterParticle, progress: F
     }
 }
 
-private fun DrawScope.drawGlitterStar(star: GlitterStar, progress: Float) {
+private fun DrawScope.drawGlitterStar(
+    star: GlitterStar,
+    progress: Float,
+    colors: List<Color>,
+) {
     val local = (progress - star.delay) / star.lifetime
     if (local <= 0f || local >= 1f) return
 
@@ -292,7 +298,7 @@ private fun DrawScope.drawGlitterStar(star: GlitterStar, progress: Float) {
     val x = (star.x + star.driftX * local) * size.width
     val y = (star.y + star.driftY * local) * size.height
     val radius = star.sizeDp.dp.toPx() * (0.6f + 0.4f * twinkle)
-    val color = SparkColors[star.colorIndex]
+    val color = colors[star.colorIndex % colors.size]
 
     drawCircle(
         color = color.copy(alpha = alpha * 0.15f),
@@ -314,13 +320,20 @@ private fun DrawScope.drawGlitterStar(star: GlitterStar, progress: Float) {
     )
 }
 
-private fun DrawScope.drawWaveRibbon(progress: Float, envelope: Float) {
+private fun DrawScope.drawWaveRibbon(
+    progress: Float,
+    envelope: Float,
+    colors: List<Color>,
+) {
     val sweep = (progress / 0.62f).coerceIn(0f, 1f)
     if (sweep <= 0f || envelope <= 0f) return
 
     val field = minOf(size.width, size.height)
     val strands = floatArrayOf(-0.65f, 0f, 0.65f)
     val segments = 48
+    val first = colors.getOrElse(0) { Color(0xFFFFD700) }
+    val second = colors.getOrElse(1) { Color(0xFFFFC44D) }
+    val third = colors.getOrElse(2) { Color(0xFFFFF4C2) }
     for (strand in strands) {
         val path = Path()
         val step = sweep / segments
@@ -332,17 +345,17 @@ private fun DrawScope.drawWaveRibbon(progress: Float, envelope: Float) {
         }
         drawPath(
             path = path,
-            color = Color(0xFFFFD700).copy(alpha = envelope * 0.045f),
+            color = first.copy(alpha = envelope * 0.045f),
             style = Stroke(width = field * 0.15f, cap = StrokeCap.Round),
         )
         drawPath(
             path = path,
-            color = Color(0xFFFFC44D).copy(alpha = envelope * 0.10f),
+            color = second.copy(alpha = envelope * 0.10f),
             style = Stroke(width = field * 0.065f, cap = StrokeCap.Round),
         )
         drawPath(
             path = path,
-            color = Color(0xFFFFF4C2).copy(alpha = envelope * 0.18f),
+            color = third.copy(alpha = envelope * 0.18f),
             style = Stroke(width = field * 0.022f, cap = StrokeCap.Round),
         )
     }
@@ -351,7 +364,7 @@ private fun DrawScope.drawWaveRibbon(progress: Float, envelope: Float) {
     val headX = head.x * size.width
     val headY = head.y * size.height
     drawCircle(
-        color = Color(0xFFFFE9A8).copy(alpha = envelope * 0.35f),
+        color = third.copy(alpha = envelope * 0.35f),
         radius = field * 0.05f,
         center = Offset(headX, headY),
     )
@@ -362,27 +375,39 @@ private fun DrawScope.drawWaveRibbon(progress: Float, envelope: Float) {
     )
 }
 
-private fun DrawScope.drawWave(scene: SparkleScene.Wave, progress: Float) {
+private fun DrawScope.drawWave(
+    scene: SparkleScene.Wave,
+    progress: Float,
+    colors: List<Color>,
+) {
     val envelope = sinF(PI_F * progress).coerceIn(0f, 1f)
-    drawWaveRibbon(progress, envelope)
+    drawWaveRibbon(progress, envelope, colors)
     for (particle in scene.particles) {
-        drawGlitterParticle(particle, progress)
+        drawGlitterParticle(particle, progress, colors)
     }
     for (star in scene.stars) {
-        drawGlitterStar(star, progress)
+        drawGlitterStar(star, progress, colors)
     }
 }
 
-private fun DrawScope.drawTwinkle(scene: SparkleScene.Twinkle, progress: Float) {
+private fun DrawScope.drawTwinkle(
+    scene: SparkleScene.Twinkle,
+    progress: Float,
+    colors: List<Color>,
+) {
     for (particle in scene.particles) {
-        drawGlitterParticle(particle, progress)
+        drawGlitterParticle(particle, progress, colors)
     }
     for (star in scene.stars) {
-        drawGlitterStar(star, progress)
+        drawGlitterStar(star, progress, colors)
     }
 }
 
-private fun DrawScope.drawBurst(scene: SparkleScene.Burst, progress: Float) {
+private fun DrawScope.drawBurst(
+    scene: SparkleScene.Burst,
+    progress: Float,
+    colors: List<Color>,
+) {
     val centerX = size.width * 0.5f
     val centerY = size.height * 0.48f
     val field = minOf(size.width, size.height)
@@ -398,7 +423,7 @@ private fun DrawScope.drawBurst(scene: SparkleScene.Burst, progress: Float) {
         val y = centerY + spark.sinAngle * distance + gravity
         val fade = sinF(PI_F * t)
         val radius = spark.radiusDp.dp.toPx() * (1f - 0.35f * t)
-        val color = SparkColors[spark.colorIndex]
+        val color = colors[spark.colorIndex % colors.size]
 
         if (spark.isStar) {
             val starRadius = radius * 2.8f
@@ -467,6 +492,7 @@ fun TransitionOverlay(
     val currentConfig by rememberUpdatedState(config)
     val currentCountdownSeconds by rememberUpdatedState(countdownSeconds.coerceAtLeast(0))
     val currentOnCountdownFinished by rememberUpdatedState(onCountdownFinished)
+    val skin = LocalKaraokeSkin.current
     LaunchedEffect(Unit) {
         TransitionChimes.prewarm()
     }
@@ -594,9 +620,9 @@ fun TransitionOverlay(
                     val progress = sparksProgress.value
                     if (progress > 0f && progress < 1f) {
                         when (scene) {
-                            is SparkleScene.Wave -> drawWave(scene, progress)
-                            is SparkleScene.Twinkle -> drawTwinkle(scene, progress)
-                            is SparkleScene.Burst -> drawBurst(scene, progress)
+                            is SparkleScene.Wave -> drawWave(scene, progress, skin.sparkColors)
+                            is SparkleScene.Twinkle -> drawTwinkle(scene, progress, skin.sparkColors)
+                            is SparkleScene.Burst -> drawBurst(scene, progress, skin.sparkColors)
                         }
                     }
                 }
@@ -614,28 +640,36 @@ private fun CountdownNumber(
     number: Int,
     modifier: Modifier = Modifier,
 ) {
-    val scale = remember(number) { Animatable(0.55f) }
+    val skin = LocalKaraokeSkin.current
+    val scale = remember(number) { Animatable(0.72f) }
     LaunchedEffect(number) {
         scale.animateTo(
             targetValue = 1f,
-            animationSpec = tween(durationMillis = 200, easing = LinearEasing),
+            animationSpec = tween(durationMillis = 220, easing = LinearEasing),
         )
     }
-    Text(
-        text = number.toString(),
-        color = Color(0xFFFFD700),
-        style = TextStyle(
-            fontSize = 180.sp,
-            fontWeight = FontWeight.Bold,
-            shadow = Shadow(
-                color = Color.Black,
-                offset = Offset(0f, 6f),
-                blurRadius = 24f,
+    Box(
+        modifier = modifier
+            .size(240.dp)
+            .graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        SkinGlowRing(modifier = Modifier.fillMaxSize(), skin = skin)
+        Text(
+            text = number.toString(),
+            color = skin.accent,
+            style = TextStyle(
+                fontSize = 148.sp,
+                fontWeight = FontWeight.Bold,
+                shadow = Shadow(
+                    color = skin.primary,
+                    offset = Offset(0f, 0f),
+                    blurRadius = 36f,
+                ),
             ),
-        ),
-        modifier = modifier.graphicsLayer {
-            scaleX = scale.value
-            scaleY = scale.value
-        },
-    )
+        )
+    }
 }
