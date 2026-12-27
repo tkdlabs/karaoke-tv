@@ -65,6 +65,9 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 private const val FILLER_FRAGMENT_MS = 30_000L
+// Lead time for preparing the next song's video. ExoPlayer on TV boxes can take
+// ~3.5-5s to create codecs and seek, so start well ahead of the 30s boundary.
+private const val FILLER_VIDEO_PRELOAD_MS = 6_000L
 private const val FILLER_CROSSFADE_MS = 800L
 private const val FILLER_FADE_STEP_MS = 50L
 private const val FILLER_MIN_GAP_MS = 15_000L
@@ -168,12 +171,19 @@ fun FillerPlayerScreen(
         VinylScratch.prewarm()
     }
 
-    val videoPlayer = remember {
+    val videoPlayerA = remember {
         ExoPlayer.Builder(context).build().apply {
             volume = 0f
             playWhenReady = false
         }
     }
+    val videoPlayerB = remember {
+        ExoPlayer.Builder(context).build().apply {
+            volume = 0f
+            playWhenReady = false
+        }
+    }
+    var activeVideoPlayer by remember { mutableStateOf(videoPlayerA) }
     val audioPlayerA = remember {
         ExoPlayer.Builder(context).build().apply { playWhenReady = false }
     }
@@ -197,12 +207,16 @@ fun FillerPlayerScreen(
         }
         val videoUrl = KaraokeApi.videoUrl(baseUrl, song.id, "original")
 
-        videoPlayer.setMediaItem(MediaItem.fromUri(videoUrl))
-        videoPlayer.prepare()
-        awaitReady(videoPlayer)
+        var activeVideo = videoPlayerA
+        var idleVideo = videoPlayerB
+        activeVideoPlayer = activeVideo
+        idleVideo.stop()
+        activeVideo.setMediaItem(MediaItem.fromUri(videoUrl))
+        activeVideo.prepare()
+        awaitReady(activeVideo)
 
         val declaredDurationMs = ((song.duration ?: 0.0) * 1000).toLong()
-        val playerDurationMs = videoPlayer.duration.takeIf { it > 0 } ?: 0L
+        val playerDurationMs = activeVideo.duration.takeIf { it > 0 } ?: 0L
         val initialDurationMs = playerDurationMs.takeIf { it > 0 }
             ?: declaredDurationMs.takeIf { it > 0 }
             ?: FILLER_FRAGMENT_MS
@@ -243,9 +257,30 @@ fun FillerPlayerScreen(
             awaitReady(player)
         }
 
+        suspend fun prepareVideo(player: ExoPlayer, segment: FillerSegment) {
+            val prepareStart = PlaybackLogger.startTimer()
+            player.stop()
+            player.volume = 0f
+            player.setMediaItem(
+                MediaItem.fromUri(KaraokeApi.videoUrl(baseUrl, segment.song.id, "original")),
+            )
+            player.prepare()
+            player.seekTo(segment.startMs)
+            awaitReady(player)
+            player.duration.takeIf { it > 0 }?.let { duration ->
+                durationCache[segment.song.id] = duration
+            }
+            PlaybackLogger.event(
+                "filler_video_preload_ready",
+                "song_id" to segment.song.id,
+                "prepare_ms" to PlaybackLogger.elapsedMs(prepareStart),
+                "start_ms" to segment.startMs,
+            )
+        }
+
         prepareFragment(active, currentSegment)
-        videoPlayer.seekTo(currentSegment.startMs)
-        videoPlayer.play()
+        activeVideo.seekTo(currentSegment.startMs)
+        activeVideo.play()
         active.volume = 1f
         active.play()
 
@@ -267,37 +302,48 @@ fun FillerPlayerScreen(
 
         while (isActive) {
             val next = nextSegment()
+            val nextSongChanges = next.song.id != currentSegment.song.id
 
             coroutineScope {
-                val preload = async { prepareFragment(idle, next) }
+                val preloadAudio = async { prepareFragment(idle, next) }
+                val preloadVideo = if (nextSongChanges) {
+                    async {
+                        val preloadAt = currentSegment.startMs +
+                            currentSegment.fragmentMs - FILLER_VIDEO_PRELOAD_MS
+                        while (active.currentPosition < preloadAt &&
+                            active.playbackState != Player.STATE_ENDED
+                        ) {
+                            delay(50)
+                        }
+                        prepareVideo(idleVideo, next)
+                    }
+                } else {
+                    null
+                }
 
                 while (active.currentPosition < currentSegment.startMs + currentSegment.fragmentMs &&
                     active.playbackState != Player.STATE_ENDED
                 ) {
                     delay(50)
                 }
-                preload.await()
+                preloadAudio.await()
 
                 idle.volume = 0f
                 idle.play()
                 segmentTransitionTrigger++
 
-                val nextVideoSwitch = if (next.song.id != currentSegment.song.id) {
-                    videoPlayer.setMediaItem(
-                        MediaItem.fromUri(KaraokeApi.videoUrl(baseUrl, next.song.id, "original")),
-                    )
-                    videoPlayer.prepare()
+                val nextVideoSwitch = if (nextSongChanges) {
+                    val oldVideo = activeVideo
                     async {
-                        awaitReady(videoPlayer)
-                        videoPlayer.duration.takeIf { it > 0 }?.let { duration ->
-                            durationCache[next.song.id] = duration
-                        }
-                        videoPlayer.seekTo(next.startMs)
-                        videoPlayer.play()
+                        preloadVideo?.await()
+                        idleVideo.volume = 0f
+                        idleVideo.play()
+                        activeVideoPlayer = idleVideo
+                        runCatching { oldVideo.pause() }
                     }
                 } else {
-                    videoPlayer.seekTo(next.startMs)
-                    videoPlayer.play()
+                    activeVideo.seekTo(next.startMs)
+                    activeVideo.play()
                     null
                 }
 
@@ -316,6 +362,12 @@ fun FillerPlayerScreen(
                     nextVideoSwitch?.await()
                     idle.volume = 1f
                     active.volume = 0f
+                }
+
+                if (nextSongChanges) {
+                    val oldVideo = activeVideo
+                    activeVideo = idleVideo
+                    idleVideo = oldVideo
                 }
 
                 val old = active
@@ -338,7 +390,8 @@ fun FillerPlayerScreen(
     // Cleanup
     DisposableEffect(Unit) {
         onDispose {
-            videoPlayer.release()
+            videoPlayerA.release()
+            videoPlayerB.release()
             audioPlayerA.release()
             audioPlayerB.release()
         }
@@ -349,7 +402,7 @@ fun FillerPlayerScreen(
             generatedIntroVisible = false
             return@LaunchedEffect
         }
-        while (!videoPlayer.isPlaying) {
+        while (!activeVideoPlayer.isPlaying) {
             delay(50)
         }
         generatedIntroVisible = true
@@ -361,6 +414,7 @@ fun FillerPlayerScreen(
         if (scratchTransitioning) return
         scratchTransitioning = true
         playbackJob?.cancel()
+        val currentVideo = activeVideoPlayer
         val audioPlayers = listOf(audioPlayerA, audioPlayerB)
         val initialVolumes = audioPlayers.map { it.volume }
         scope.launch {
@@ -372,7 +426,7 @@ fun FillerPlayerScreen(
                     val progress = step.toFloat() / scrubSteps
                     val speed = scratchPlaybackSpeed(progress)
                     val fade = scratchVolumeFade(progress)
-                    videoPlayer.setPlaybackSpeed(speed)
+                    currentVideo.setPlaybackSpeed(speed)
                     audioPlayers.forEachIndexed { index, player ->
                         if (player.isPlaying) {
                             player.setPlaybackParameters(PlaybackParameters(speed, speed))
@@ -387,7 +441,7 @@ fun FillerPlayerScreen(
                         player.pause()
                     }
                 }
-                runCatching { videoPlayer.pause() }
+                runCatching { currentVideo.pause() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -440,12 +494,16 @@ fun FillerPlayerScreen(
             .focusable(enabled = scratchTransitioning),
     ) {
         // Video surface
+        val currentVideoPlayer = activeVideoPlayer
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
-                    player = videoPlayer
+                    player = currentVideoPlayer
                     useController = false
                 }
+            },
+            update = { view ->
+                view.player = currentVideoPlayer
             },
             modifier = Modifier.fillMaxSize(),
         )
