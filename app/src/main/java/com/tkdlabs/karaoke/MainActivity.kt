@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.tkdlabs.karaoke.data.KaraokeApi
 import com.tkdlabs.karaoke.data.Settings
@@ -73,6 +74,16 @@ class MainActivity : ComponentActivity() {
                         ?.takeUnless { it == Settings.RANDOM_FILLER_SONG_ID }
                         ?.let { id -> playableSongs.firstOrNull { it.id == id } }
                 }
+                val backStackEntry by navController.currentBackStackEntryAsState()
+                val currentRoute = backStackEntry?.destination?.route
+                val homeFillerActive = currentRoute == "home" &&
+                    songsState is SongsState.Success &&
+                    when (fillerSongId) {
+                        null -> false
+                        Settings.RANDOM_FILLER_SONG_ID -> playableSongs.isNotEmpty()
+                        else -> configuredFillerSong != null
+                    }
+                val backdropAnimated = currentRoute != "player" && !homeFillerActive
 
                 // Build the API client only when a backend URL has been configured.
                 val api: KaraokeApi? = remember(baseUrl) {
@@ -121,7 +132,10 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Box(modifier = Modifier.fillMaxSize()) {
-                    SkinBackdrop(modifier = Modifier.fillMaxSize())
+                    SkinBackdrop(
+                        modifier = Modifier.fillMaxSize(),
+                        animated = backdropAnimated,
+                    )
                     NavHost(navController = navController, startDestination = "home") {
                         composable("home") {
                             StartScreen(

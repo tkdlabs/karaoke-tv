@@ -24,7 +24,9 @@ import com.tkdlabs.karaoke.data.Song
 import com.tkdlabs.karaoke.ui.theme.LocalKaraokeSkin
 import com.tkdlabs.karaoke.ui.theme.SkinArtwork
 import com.tkdlabs.karaoke.ui.theme.SkinChip
+import com.tkdlabs.karaoke.ui.theme.SkinEqualizer
 import com.tkdlabs.karaoke.ui.theme.SkinPanel
+import com.tkdlabs.karaoke.ui.theme.SkinPulseArtwork
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -50,7 +52,11 @@ fun SongGridScreen(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
       ) {
-        SkinArtwork(skin = skin, modifier = Modifier.size(56.dp))
+        SkinPulseArtwork(
+          skin = skin,
+          modifier = Modifier.size(56.dp),
+          durationMs = 2_600,
+        )
         Text(
           text = "Karaoke TV",
           style = MaterialTheme.typography.headlineLarge,
@@ -117,7 +123,7 @@ private fun SetupScreen(onSettingsClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
-        SkinArtwork(skin = skin, modifier = Modifier.size(110.dp))
+        SkinPulseArtwork(skin = skin, modifier = Modifier.size(110.dp))
         Spacer(modifier = Modifier.height(16.dp))
         Text(
           text = "Welcome to Karaoke TV",
@@ -146,18 +152,21 @@ private fun LoadingScreen() {
   val skin = LocalKaraokeSkin.current
   Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-      SkinArtwork(skin = skin, modifier = Modifier.size(96.dp))
+      SkinPulseArtwork(
+        skin = skin,
+        modifier = Modifier.size(96.dp),
+        durationMs = 1_200,
+      )
       Spacer(modifier = Modifier.height(16.dp))
       Text(
         text = "Loading songs…",
         style = MaterialTheme.typography.titleLarge,
         color = skin.onSurface,
       )
-      Spacer(modifier = Modifier.height(8.dp))
-      Text(
-        text = "♩ ♪ ♫ ♬",
-        fontSize = 28.sp,
-        color = skin.secondary,
+      Spacer(modifier = Modifier.height(10.dp))
+      SkinEqualizer(
+        modifier = Modifier.width(72.dp).height(26.dp),
+        skin = skin,
       )
     }
   }

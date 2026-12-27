@@ -49,6 +49,8 @@ import com.tkdlabs.karaoke.data.TransitionConfig
 import com.tkdlabs.karaoke.ui.theme.LocalKaraokeSkin
 import com.tkdlabs.karaoke.ui.theme.SkinArtwork
 import com.tkdlabs.karaoke.ui.theme.SkinChip
+import com.tkdlabs.karaoke.ui.theme.SkinEqualizer
+import com.tkdlabs.karaoke.ui.theme.skinPulsingBorder
 import com.tkdlabs.karaoke.util.PlaybackLogger
 import com.tkdlabs.karaoke.util.VinylScratch
 import kotlinx.coroutines.CancellationException
@@ -549,15 +551,10 @@ fun FillerPlayerScreen(
                             ),
                         ),
                     )
-                    .border(
+                    .skinPulsingBorder(
+                        skin = skin,
                         width = 1.5.dp,
-                        brush = Brush.linearGradient(
-                            listOf(
-                                skin.primary.copy(alpha = 0.85f),
-                                skin.secondary.copy(alpha = 0.65f),
-                            ),
-                        ),
-                        shape = skin.cardShape,
+                        durationMs = 4_500,
                     )
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -600,12 +597,10 @@ fun FillerPlayerScreen(
                             ),
                         ),
                     )
-                    .border(
+                    .skinPulsingBorder(
+                        skin = skin,
                         width = 2.dp,
-                        brush = Brush.horizontalGradient(
-                            listOf(skin.primary, skin.secondary, skin.accent),
-                        ),
-                        shape = skin.cardShape,
+                        durationMs = 3_600,
                     )
                     .padding(horizontal = 32.dp, vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -619,6 +614,12 @@ fun FillerPlayerScreen(
                         text = "Pick your next song",
                         style = MaterialTheme.typography.headlineMedium,
                         color = skin.onSurface,
+                    )
+                    SkinEqualizer(
+                        modifier = Modifier
+                            .width(34.dp)
+                            .height(28.dp),
+                        skin = skin,
                     )
                 }
                 Spacer(modifier = Modifier.height(18.dp))
