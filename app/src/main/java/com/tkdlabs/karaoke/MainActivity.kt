@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
                 var transitionReady by remember { mutableStateOf(false) }
                 var transitionCancelled by remember { mutableStateOf(false) }
                 var playbackStartAllowed by remember { mutableStateOf(true) }
+                var videoRendering by remember { mutableStateOf(false) }
                 var songsRetryKey by remember { mutableIntStateOf(0) }
                 val scope = rememberCoroutineScope()
                 val playableSongs = remember(songsState) {
@@ -83,7 +84,11 @@ class MainActivity : ComponentActivity() {
                         Settings.RANDOM_FILLER_SONG_ID -> playableSongs.isNotEmpty()
                         else -> configuredFillerSong != null
                     }
-                val backdropAnimated = currentRoute != "player" && !homeFillerActive
+                val videoScreenActive = currentRoute == "player" || homeFillerActive
+                val backdropAnimated = !videoScreenActive || !videoRendering
+                LaunchedEffect(currentRoute) {
+                    videoRendering = false
+                }
 
                 // Build the API client only when a backend URL has been configured.
                 val api: KaraokeApi? = remember(baseUrl) {
@@ -127,6 +132,7 @@ class MainActivity : ComponentActivity() {
                     transitionCancelled = false
                     playbackStartAllowed = false
                     transitionReady = false
+                    videoRendering = false
                     transitionTrigger += 1
                     navController.navigate("player")
                 }
@@ -146,6 +152,7 @@ class MainActivity : ComponentActivity() {
                                 transitionConfig = transitionConfig,
                                 showGeneratedIntro = showGeneratedIntro,
                                 defaultVocalIndex = defaultVocalIndex,
+                                onVideoRenderingChanged = { videoRendering = it },
                                 onRetry = { songsRetryKey += 1 },
                                 onSongSelected = playSelectedSong,
                                 onSettingsClick = {
@@ -193,6 +200,7 @@ class MainActivity : ComponentActivity() {
                                             transitionCancelled = false
                                             playbackStartAllowed = false
                                             transitionReady = false
+                                            videoRendering = false
                                             transitionTrigger += 1
                                         },
                                         onBack = {
@@ -204,6 +212,7 @@ class MainActivity : ComponentActivity() {
                                             transitionReady = true
                                             navController.popBackStack()
                                         },
+                                        onVideoRenderingChanged = { videoRendering = it },
                                     )
                                 }
                                 song != null && client != null -> {
@@ -222,6 +231,7 @@ class MainActivity : ComponentActivity() {
                                             nativeLyrics = defaultLyricsSource == 1,
                                             showGeneratedIntro = showGeneratedIntro,
                                             startAllowed = playbackStartAllowed,
+                                            onVideoRenderingChanged = { videoRendering = it },
                                             onQueueSong = { queued ->
                                                 if (queued.id != song.id && queue.none { it.id == queued.id }) {
                                                     queue = queue + queued
@@ -237,6 +247,7 @@ class MainActivity : ComponentActivity() {
                                                     transitionCancelled = false
                                                     playbackStartAllowed = false
                                                     transitionReady = false
+                                                    videoRendering = false
                                                     transitionTrigger += 1
                                                     pitch = 0
                                                     currentSong = next
@@ -249,6 +260,7 @@ class MainActivity : ComponentActivity() {
                                                     transitionCancelled = false
                                                     playbackStartAllowed = false
                                                     transitionReady = false
+                                                    videoRendering = false
                                                     transitionTrigger += 1
                                                     pitch = 0
                                                     currentSong = next
@@ -267,6 +279,7 @@ class MainActivity : ComponentActivity() {
                                                         fillerActive = true
                                                         currentSong = null
                                                         queue = emptyList()
+                                                        videoRendering = false
                                                         transitionReady = true
                                                     } else {
                                                         fillerActive = false

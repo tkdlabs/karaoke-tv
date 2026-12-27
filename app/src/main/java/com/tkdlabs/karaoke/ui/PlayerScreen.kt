@@ -3,6 +3,7 @@ package com.tkdlabs.karaoke.ui
 import android.app.Activity
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.LayoutInflater
 import android.view.WindowManager
 import androidx.annotation.OptIn
 import androidx.compose.animation.*
@@ -39,6 +40,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import com.tkdlabs.karaoke.R
 import com.tkdlabs.karaoke.util.PlaybackLogger
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
@@ -74,6 +76,7 @@ fun PlayerScreen(
     nativeLyrics: Boolean,
     showGeneratedIntro: Boolean,
     startAllowed: Boolean = true,
+    onVideoRenderingChanged: (Boolean) -> Unit = {},
     onQueueSong: (Song) -> Unit,
     onRemoveQueued: (Int) -> Unit,
     onClearQueue: () -> Unit,
@@ -90,6 +93,7 @@ fun PlayerScreen(
     val currentOnSongEnded = rememberUpdatedState(onSongEnded)
     val currentOnReady = rememberUpdatedState(onReady)
     val currentStartAllowed by rememberUpdatedState(startAllowed)
+    val currentOnVideoRenderingChanged = rememberUpdatedState(onVideoRenderingChanged)
 
     var lyricsModeIndex by remember {
         mutableIntStateOf(if (song.hasOverlay && !nativeLyrics) defaultLyricsMode else 0)
@@ -288,6 +292,26 @@ fun PlayerScreen(
         }
         currentPlayer.addListener(listener)
         onDispose { currentPlayer.removeListener(listener) }
+    }
+
+    // Report whether video is actually rendering so the backdrop only animates
+    // when the transparent video surface is blank.
+    DisposableEffect(videoPlayer) {
+        val listener = object : Player.Listener {
+            override fun onRenderedFirstFrame() {
+                currentOnVideoRenderingChanged.value(true)
+            }
+
+            override fun onPlaybackStateChanged(state: Int) {
+                when (state) {
+                    Player.STATE_READY -> currentOnVideoRenderingChanged.value(true)
+                    Player.STATE_BUFFERING,
+                    Player.STATE_IDLE -> currentOnVideoRenderingChanged.value(false)
+                }
+            }
+        }
+        videoPlayer.addListener(listener)
+        onDispose { videoPlayer.removeListener(listener) }
     }
 
     // Player state logging — all three instances
@@ -525,12 +549,15 @@ fun PlayerScreen(
             .focusRequester(rootFocusRequester)
             .focusable(enabled = !searchOpen),
     ) {
-        // Video surface
+        // Transparent video surface — the skin backdrop shows through until
+        // the player renders its first frame.
         AndroidView(
             factory = { ctx ->
-                PlayerView(ctx).apply {
+                (LayoutInflater.from(ctx)
+                    .inflate(R.layout.view_transparent_video, null, false) as PlayerView).apply {
                     player = videoPlayer
                     useController = false
+                    setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
                 }
             },
             modifier = Modifier.fillMaxSize(),

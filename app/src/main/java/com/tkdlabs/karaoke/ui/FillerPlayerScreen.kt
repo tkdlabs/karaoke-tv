@@ -2,6 +2,7 @@ package com.tkdlabs.karaoke.ui
 
 import android.app.Activity
 import android.view.KeyEvent
+import android.view.LayoutInflater
 import android.view.WindowManager
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
@@ -42,6 +43,7 @@ import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import com.tkdlabs.karaoke.R
 import com.tkdlabs.karaoke.data.KaraokeApi
 import com.tkdlabs.karaoke.data.Settings
 import com.tkdlabs.karaoke.data.Song
@@ -137,6 +139,7 @@ fun FillerPlayerScreen(
     vocalIndex: Int,
     onPickSong: (Song) -> Unit,
     onBack: () -> Unit,
+    onVideoRenderingChanged: (Boolean) -> Unit = {},
     isStartScreen: Boolean = false,
     onSettingsClick: (() -> Unit)? = null,
     onLibraryClick: (() -> Unit)? = null,
@@ -154,6 +157,7 @@ fun FillerPlayerScreen(
     var segmentTransitionTrigger by remember { mutableIntStateOf(0) }
     var playbackJob by remember { mutableStateOf<Job?>(null) }
     val currentTransitionConfig by rememberUpdatedState(transitionConfig)
+    val currentOnVideoRenderingChanged = rememberUpdatedState(onVideoRenderingChanged)
     val rootFocusRequester = remember { FocusRequester() }
     val searchFocusRequester = remember { FocusRequester() }
     val promptFocusRequester = remember { FocusRequester() }
@@ -382,6 +386,31 @@ fun FillerPlayerScreen(
         }
     }
 
+    // Report rendering state of the active filler video so the backdrop animates
+    // only while the transparent surface has no video frame.
+    DisposableEffect(activeVideoPlayer) {
+        val player = activeVideoPlayer
+        fun report(rendering: Boolean) {
+            currentOnVideoRenderingChanged.value(rendering)
+        }
+        val listener = object : Player.Listener {
+            override fun onRenderedFirstFrame() {
+                report(true)
+            }
+
+            override fun onPlaybackStateChanged(state: Int) {
+                when (state) {
+                    Player.STATE_READY -> report(true)
+                    Player.STATE_BUFFERING,
+                    Player.STATE_IDLE -> report(false)
+                }
+            }
+        }
+        player.addListener(listener)
+        report(player.playbackState == Player.STATE_READY && player.playWhenReady)
+        onDispose { player.removeListener(listener) }
+    }
+
     // Keep screen on during filler playback
     DisposableEffect(view) {
         val window = (view.context as Activity).window
@@ -495,13 +524,16 @@ fun FillerPlayerScreen(
             .focusRequester(rootFocusRequester)
             .focusable(enabled = scratchTransitioning),
     ) {
-        // Video surface
+        // Video surface — transparent so the skin backdrop shows through when
+        // there is no video frame yet.
         val currentVideoPlayer = activeVideoPlayer
         AndroidView(
             factory = { ctx ->
-                PlayerView(ctx).apply {
+                (LayoutInflater.from(ctx)
+                    .inflate(R.layout.view_transparent_video, null, false) as PlayerView).apply {
                     player = currentVideoPlayer
                     useController = false
+                    setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
                 }
             },
             update = { view ->
