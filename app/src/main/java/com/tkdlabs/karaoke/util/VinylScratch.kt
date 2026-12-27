@@ -10,12 +10,12 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Synthesizes a short DJ-style vinyl record scratch with a slowing turntable
- * feel and plays it through a preloaded static AudioTrack. No external audio
- * asset is bundled.
+ * Synthesizes a multi-second DJ-style vinyl record scratch with a slowing
+ * turntable feel and plays it through a preloaded static AudioTrack. No
+ * external audio asset is bundled.
  */
 object VinylScratch {
-    const val DURATION_MS = 1_000L
+    const val DURATION_MS = 4_000L
     private const val ACCEL_END = 0.18f
     private const val SAMPLE_RATE = 48_000
     private const val TWO_PI = Math.PI * 2.0
@@ -149,9 +149,11 @@ object VinylScratch {
         val mixL = FloatArray(totalSamples)
         val mixR = FloatArray(totalSamples)
 
-        // A few scratch strokes whose spacing widens as the record slows down.
-        val strokeStartsMs = floatArrayOf(0f, 140f, 320f, 560f)
-        val strokeDurationsMs = floatArrayOf(115f, 160f, 220f, 360f)
+        // A few scratch strokes whose spacing widens as the record slows down,
+        // scaled to fill the full clip regardless of the configured duration.
+        val durationMs = DURATION_MS.toFloat()
+        val strokeStartsMs = floatArrayOf(0.00f, 0.14f, 0.32f, 0.56f).map { it * durationMs }
+        val strokeDurationsMs = floatArrayOf(0.115f, 0.16f, 0.22f, 0.36f).map { it * durationMs }
         val strokePans = floatArrayOf(-0.35f, 0.32f, -0.22f, 0.18f)
         val strokeGains = floatArrayOf(1f, 0.93f, 0.86f, 0.78f)
 

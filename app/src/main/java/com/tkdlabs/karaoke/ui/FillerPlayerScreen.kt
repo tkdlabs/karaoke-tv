@@ -355,10 +355,10 @@ fun FillerPlayerScreen(
         scope.launch {
             try {
                 VinylScratch.play()
-                val steps = 40
-                val stepMs = (VinylScratch.DURATION_MS / steps).coerceAtLeast(1L)
-                for (step in 1..steps) {
-                    val progress = step.toFloat() / steps
+                val scrubSteps = (VinylScratch.DURATION_MS / 50L).toInt().coerceAtLeast(1)
+                val stepMs = (VinylScratch.DURATION_MS / scrubSteps).coerceAtLeast(1L)
+                for (step in 1..scrubSteps) {
+                    val progress = step.toFloat() / scrubSteps
                     val speed = scratchPlaybackSpeed(progress)
                     val fade = scratchVolumeFade(progress)
                     videoPlayer.setPlaybackSpeed(speed)
